@@ -1,5 +1,5 @@
 #!/bin/bash
-# build.sh: makes build/nwn-underwater.hak, build/underwater-demo.mod and build/nwn-underwater.zip from source.
+# build.sh: makes build/nwn-underwater.hak, the demo (build/underwater-demo.hak and .mod) and build/nwn-underwater.zip from source.
 #
 # Needs: NWN_ROOT, the folder of the game (the one with data/ in it); NWNX_NSS, a folder with NWNX's .nss files (NWScript.zip of
 # an NWNX release or build, unpacked); on the PATH nwn_script_comp, nwn_erf, nwn_gff, nwn_resman_cat (neverwinter.nim 2.3.1 or
