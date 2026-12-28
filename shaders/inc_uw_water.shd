@@ -18,11 +18,11 @@
 #include "inc_uniforms"
 #include "inc_scriptable"
 
-// The one shader slot in use, set for each player by SetShaderUniformVec. To use another, change this number, and
-// UW_SHADER_SLOT in uw_c_config.nss.
+// The one shader slot in use, set for each player by SetShaderUniformVec. To use another, change this name, and
+// Uw_Slot() in uw_c_config.nss.
 //   x = the surface's height   y = 1: on
 //   z, w = water running down the glass after a dive (uw_i_fx.nss, UwWetGlass)
-#define UW_SLOT UW_SLOT
+#define UW_SLOT scriptableVec6
 
 #define uwOn (UW_SLOT.y > 0.5)
 #define uwSurface (UW_SLOT.x)
