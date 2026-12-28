@@ -7,7 +7,7 @@
 set -euo pipefail; cd "$(dirname "$0")"
 : "${NWN_ROOT:?set NWN_ROOT to the folder of the game}" "${NWNX_NSS:?set NWNX_NSS to a folder with the .nss files of NWNX}"; export NWN_ROOT
 for t in nwn_script_comp nwn_erf nwn_gff nwn_resman_cat cleanmodels ffmpeg python3; do command -v $t >/dev/null || { echo "missing: $t"; exit 1; }; done
-B=$PWD/build; rm -rf "$B"/{hak,mod,nss,ncs,bay,zip}; mkdir -p "$B"/{hak,mod,nss,ncs,bay,zip,cache,anim}; export UW_CACHE=$B/cache
+B=$PWD/build; rm -rf "$B"/{hak,mod,nss,ncs,bay,zip}; mkdir -p "$B"/{hak,mod,nss,ncs,bay,zip,cache,anim}; export UW_CACHE=$B/cache NWN_HOME=$B/home; mkdir -p "$NWN_HOME"
 
 echo "scripts"
 cp scripts/*.nss demo/*.nss "$B/nss/"; cp "$NWNX_NSS"/nwnx_*.nss "$B/nss/"

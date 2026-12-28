@@ -1,7 +1,10 @@
 """What the tools share: the game's text formats (models, walkmeshes, tilesets, GFF through nwn_gff) and a little geometry.
 Needs neverwinter.nim's tools (nwn_gff, nwn_erf, nwn_resman_extract), cleanmodels for the game's compiled models, and numpy."""
-import json, math, os, re, subprocess, sys, tempfile
+import atexit, json, math, os, re, shutil, subprocess, sys, tempfile
 import numpy as np
+
+# The tools below want a user folder. An empty one, so that nothing of your own override gets into the result.
+TEMP = tempfile.mkdtemp(prefix='uw-'); atexit.register(shutil.rmtree, TEMP, ignore_errors=True); os.environ['NWN_HOME'] = os.path.join(TEMP, 'home'); os.mkdir(os.environ['NWN_HOME'])
 
 def die(s): sys.exit('error: ' + s)
 def run(*a, **k):
@@ -13,7 +16,7 @@ def run(*a, **k):
 class Resources:
     """Files by name: loose folders first, then haks (the first named wins), then the game."""
     def __init__(s, game, dirs=(), haks=()):
-        s.game, s.dirs, s.haks, s.tmp = game, list(dirs), list(haks), tempfile.mkdtemp(prefix='uw-'); s.where = {}
+        s.game, s.dirs, s.haks, s.tmp = game, list(dirs), list(haks), tempfile.mkdtemp(dir=TEMP); s.where = {}
         for d in s.dirs:
             for f in os.listdir(d): s.where.setdefault(f.lower(), os.path.join(d, f))
         for i, h in enumerate(s.haks):

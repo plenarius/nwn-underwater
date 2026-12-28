@@ -8,6 +8,7 @@
 - Python 3 with numpy, if you have 2DA files of your own or want your own diving area (you will). The tools read the game's own
   files, so set `NWN_ROOT` to the game's folder, the one with `data` in it.
 - [neverwinter.nim](https://github.com/niv/neverwinter.nim) on your PATH, 2.3.1 or later, for the same.
+- [cleanmodels](https://github.com/plenarius/cleanmodels) on your PATH, to make a diving area: it reads the game's own tiles.
 
 ## 1. The hak
 
