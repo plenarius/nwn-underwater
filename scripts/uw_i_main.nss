@@ -18,10 +18,12 @@ const float UW_FRAME = 0.025;
 const float UW_GLIDE = 0.25;     // each glide's length: a little over the client's 0.2 s between updates
 const float UW_LAG = 0.05;       // the floor under a moving swimmer is taken this far ahead of the server: too far, and they
                                  // ride high out to sea and low back in. With the keys the client moves its own player,
-const float UW_LAG_CLICK = -0.10; // after a click it follows the server, later
+const float UW_LAG_CLICK = -0.32; // after a click it follows the server, a good deal later
 const float UW_EASE = 0.426;     // 1 - e^(-UW_GLIDE / UW_WEIGHT), and so for the brake
 const float UW_TURN = 0.3;       // seconds for the body to come most of the way to its new lean
 const float UW_TRAIL = 0.22;     // seconds the camera is behind the body
+const int UW_PAST = 8;            // places kept, one for each UW_TICK: more than the longest lag
+const float UW_WALKER = 1.5;     // the client's own camera height over anyone on land
 const float UW_BELLY = 0.65;     // a level swimmer's middle over the feet's place, which a lean turns about
 
 float Uw_F(object o, string s) { return GetLocalFloat(o, "uw_" + s); }
@@ -113,6 +115,29 @@ void Uw_Lerp(object o, int nAxis, float a, float b, float n = UW_GLIDE)
         SetObjectVisualTransform(o, nAxis, b, OBJECT_VISUAL_TRANSFORM_LERP_LINEAR, n);
 }
 
+/// How far from here p is drawn f seconds from now. Later than now: on along its way. Earlier: where it was, from the
+/// last places (Uw_Think): a speed would jump whenever a swimmer starts or stops.
+vector Uw_Lead(object p, float f, float t, vector vWay)
+{
+    if (f >= 0.0)
+        return vWay * f;
+    vector v = GetPosition(p), w = Vector(v.x, v.y, t), u;
+    int i, n = GetLocalInt(p, "uw_past"), nMost = n < UW_PAST ? n : UW_PAST;
+    f += t;
+    for (i = 0; i < nMost; i++)
+    {
+        u = GetPositionFromLocation(GetLocalLocation(p, "uw_past" + IntToString((n - i) % UW_PAST)));
+        if (u.z <= f)
+        {
+            f = w.z - u.z > 0.001 ? (f - u.z) / (w.z - u.z) : 0.0;
+            w = u + (w - u) * f;
+            return Vector(w.x - v.x, w.y - v.y);
+        }
+        w = u;
+    }
+    return Vector(w.x - v.x, w.y - v.y);
+}
+
 /// What lifts o from the floor under it to a depth. vLead: the way it goes in the time meant.
 float Uw_Lift(object o, float fDepth, vector vLead)
 {
@@ -158,15 +183,20 @@ void Uw_Settle(object o, float fLift, float fLean, float fRoll)
     Uw_S(o, "gn", 0.0);
 }
 
-void Uw_Clear(object p)
+/// bSoft: the camera and the lift are left to Uw_Ashore.
+void Uw_Clear(object p, int bSoft = FALSE)
 {
     Uw_Settle(p, 0.0, 0.0, 0.0);
     SetObjectVisualTransform(p, OBJECT_VISUAL_TRANSFORM_ANIMATION_SPEED, 1.0);
-    SetCameraLimits(p);
-    SetCameraHeight(p, 0.0);
+    SetCameraFlags(p);
+    if (!bSoft)
+    {
+        SetCameraLimits(p); // resets the height a frame later
+        SetCameraHeight(p, 0.0);
+    }
     UwPose_Set(p, "none");
     Uw_Rate(p, 1.0);
-    string s = "a,b,f,t,n,u,za,zb,la,lb,ra,rb,gt,gn,l,lt,r,rt,c,cz,cat,d,vz,vx,vy,x,y,h,m,top,low,want,at,face,poset,sidet,sink,tall,";
+    string s = "a,b,f,t,n,u,za,zb,la,lb,ra,rb,gt,gn,l,lt,r,rt,c,cz,cat,d,vz,vx,vy,x,y,h,m,top,low,want,at,face,poset,sidet,sink,tall,lag,hold,h0,";
     while (s != "")
     {
         int k = FindSubString(s, ",");
@@ -176,6 +206,9 @@ void Uw_Clear(object p)
     DeleteLocalString(p, "uw_pose");
     DeleteLocalInt(p, "uw_in");
     DeleteLocalInt(p, "uw_go");
+    DeleteLocalInt(p, "uw_ramp");
+    DeleteLocalInt(p, "uw_late");
+    DeleteLocalInt(p, "uw_past");
     DeleteLocalInt(p, "uw_look");
     DeleteLocalInt(p, "uw_new");
     DeleteLocalInt(p, "uw_dead");
@@ -239,7 +272,14 @@ int Uw_Keys(object p, float x, float y, float h, float t)
 /// new look of the body (armour, a phenotype) resets it, so it is told twice a second even when still.
 void Uw_Camera(object p, float d, vector vLead, float dt, float t)
 {
-    float a = Uw_F(p, "cz"), b;
+    float a = Uw_F(p, "cz"), b = Uw_F(p, "hold");
+    if (b > t)
+        return;
+    if (b > 0.0) // from a walker's height: the depth that gives it here
+    {
+        Uw_S(p, "hold", 0.0);
+        a = Uw_Mid((UW_WALKER - Uw_F(p, "h0") - Uw_Lift(p, 0.0, vLead)) / (1.0 + Uw_F(p, "h0") * 0.5), -1.0, 0.0);
+    }
     a += (d - a) * dt / (UW_TRAIL + dt);
     Uw_S(p, "cz", a);
     b = Uw_F(p, "h0") * (1.0 - 0.5 * Uw_Mid(-a, 0.0, 1.0)) + Uw_Lift(p, a, vLead);
@@ -249,6 +289,23 @@ void Uw_Camera(object p, float d, vector vLead, float dt, float t)
         Uw_S(p, "cat", t + 0.5);
         SetCameraHeight(p, b == 0.0 ? 0.001 : b); // 0.0 means the client's own
     }
+}
+
+/// Out of the water: what is left of the lift goes softly, the camera's and the body's.
+void Uw_Ashore(object p, float fLift)
+{
+    if (!GetIsObjectValid(p) || GetLocalInt(p, "uw_in"))
+        return;
+    fLift *= 0.9;
+    if (fLift < 0.01)
+    {
+        Uw_Settle(p, 0.0, 0.0, 0.0);
+        SetCameraLimits(p);
+        SetCameraHeight(p, 0.0);
+        return;
+    }
+    SetCameraHeight(p, UW_WALKER + fLift);
+    DelayCommand(UW_FRAME, Uw_Ashore(p, fLift));
 }
 
 /// The sinking is over: the body lies still.
@@ -295,7 +352,10 @@ float Uw_Dead(object p, float dt, float t)
 /// Moves p on by dt: its depth, its lean and its camera.
 void Uw_Frame(object p, float dt, float t)
 {
-    float fLag = GetLocalInt(p, "uw_keys") & 3 ? UW_LAG : UW_LAG_CLICK;
+    // From the one lag to the other softly, and not for a key let go: on the ramp the step would be a jump.
+    float fLag = Uw_F(p, "lag");
+    fLag += ((GetLocalInt(p, "uw_keys") & 3 ? UW_LAG : GetCurrentAction(p) != ACTION_INVALID ? UW_LAG_CLICK : fLag) - fLag) * dt / (0.4 + dt);
+    Uw_S(p, "lag", fLag);
     float d = Uw_F(p, "d"), vz = Uw_F(p, "vz"), fWant = Uw_F(p, "want"), fTop = Uw_F(p, "top"), fLow = Uw_F(p, "low");
     vz += (fWant - vz) * dt / (UW_WEIGHT + dt);
     float fUp = (fTop - d) / UW_BRAKE, fDown = (fLow - d) / UW_BRAKE;
@@ -322,11 +382,14 @@ void Uw_Frame(object p, float dt, float t)
     // from where it is. The client hears of new ones some milliseconds early or late, a little jump each time: with our
     // NWNX, which sends a line's rest, they are kept while true, and at a steady speed they are long.
     vector vWay = Vector(Uw_F(p, "vx"), Uw_F(p, "vy"));
+    vector vLead = Uw_Lead(p, fLag, t, vWay);
+    int bLate = fabs(vLead.x) + fabs(vLead.y) > 0.02;
+    SetLocalInt(p, "uw_late", bLate);
     // A lean turns the body about its feet: its middle is put back.
-    float z = Uw_Lift(p, d, vWay * fLag) + UW_BELLY * (1.0 - cos(l)), n = Uw_F(p, "gn"), k = n > 0.0 ? Uw_Mid((t - Uw_F(p, "gt")) / n, 0.0, 1.0) : 1.0;
+    float z = Uw_Lift(p, d, vLead) + UW_BELLY * (1.0 - cos(l)), n = Uw_F(p, "gn"), k = n > 0.0 ? Uw_Mid((t - Uw_F(p, "gt")) / n, 0.0, 1.0) : 1.0;
     float fz = Uw_F(p, "za") + (Uw_F(p, "zb") - Uw_F(p, "za")) * k, fl = Uw_F(p, "la") + (Uw_F(p, "lb") - Uw_F(p, "la")) * k;
     float fr = Uw_F(p, "ra") + (Uw_F(p, "rb") - Uw_F(p, "ra")) * k;
-    int bMoves = vz != 0.0 || fabs(vWay.x) + fabs(vWay.y) > 0.1 || fabs(lt - l) + fabs(rt - r) > 1.0;
+    int bMoves = bLate || vz != 0.0 || fabs(vWay.x) + fabs(vWay.y) > 0.1 || fabs(lt - l) + fabs(rt - r) > 1.0;
     if (GetLocalInt(p, "uw_new") || fabs(fz - z) > 0.025 || fabs(fl - l) > 1.5 || fabs(fr - r) > 1.5 || (bMoves && (k * n > n - UW_GLIDE * 0.9 || !GetLocalInt(GetModule(), "uw_drive"))))
     {
         DeleteLocalInt(p, "uw_new");
@@ -345,7 +408,7 @@ void Uw_Frame(object p, float dt, float t)
             fEnd = fEnd < f ? f : fEnd;
         }
         l += (lt - l) * k;
-        z = Uw_Lift(p, fEnd, vWay * (fLag + n)) + UW_BELLY * (1.0 - cos(l));
+        z = Uw_Lift(p, fEnd, Uw_Lead(p, fLag + n, t, vWay)) + UW_BELLY * (1.0 - cos(l));
         r += (rt - r) * k;
         Uw_S(p, "za", fz);
         Uw_S(p, "zb", z);
@@ -363,7 +426,7 @@ void Uw_Frame(object p, float dt, float t)
 
     else if (n > 0.0 && k >= 1.0 && !bMoves)
         Uw_Settle(p, fz, fl, fr);
-    Uw_Camera(p, d, vWay * fLag, dt, t);
+    Uw_Camera(p, d, vLead, dt, t);
 }
 
 void Uw_Pose(object p, string s, float t)
@@ -392,10 +455,15 @@ void Uw_Think(object p, float dt, float t)
         x = 0.0;
         y = 0.0;
         h = 0.0;
+        DeleteLocalInt(p, "uw_past");
     }
+    int nPast = GetLocalInt(p, "uw_past") + 1; // counts on: Uw_Lead looks at the last few
+    SetLocalInt(p, "uw_past", nPast);
+    SetLocalLocation(p, "uw_past" + IntToString(nPast % UW_PAST), Location(oArea, Vector(v.x, v.y, t), 0.0));
     Uw_S(p, "vx", x);
     Uw_S(p, "vy", y);
     int nKeys = Uw_Keys(p, x, y, h, t);
+    SetLocalInt(p, "uw_ramp", h > 0.5 && fabs(GetGroundHeight(Location(oArea, v + Vector(x, y) * 0.2, 0.0)) - v.z) > 0.08);
     // How much deeper than a small one they lie at the surface: as far as the bed has room, and not all at once.
     float fSink = Uw_F(p, "sink");
     fSink += Uw_Mid(Uw_Mid(Uw_Z(p) - UW_NECK + 0.15 - Uw_Bed(oArea, v.x, v.y), 0.0, Uw_F(p, "tall")) - fSink, -0.05, 0.05);
@@ -515,7 +583,7 @@ void Uw_Tick(int i, float t, int nClock)
 {
     object p = OBJECT_SELF, oArea = GetArea(p);
     int nNow = GetMicrosecondCounter();
-    float dt = Uw_Mid((nNow - nClock) / 1000000.0, 0.02, 0.4);
+    float dt = Uw_Mid((nNow - nClock) / 1000000.0, 0.005, 0.4);
     t += dt;
     if (!GetIsObjectValid(oArea) || !Uw_IsArea(oArea) || (GetIsDead(p) && !GetLocalInt(p, "uw_in")))
     {
@@ -538,9 +606,17 @@ void Uw_Tick(int i, float t, int nClock)
     {
         if (GetLocalInt(p, "uw_in"))
         {
-            Uw_Clear(p);
+            float c = Uw_F(p, "c") - UW_WALKER, z = Uw_Lift(p, Uw_F(p, "d"), Vector());
+            int bSoft = c > 0.0 && c < 3.0 && z < 3.0; // or put ashore by a script
+            Uw_Clear(p, bSoft);
             UwFx_Clear(p);
-            DelayCommand(1.0, Uw_Legs(p));
+            if (bSoft)
+            {
+                Uw_Lerp(p, OBJECT_VISUAL_TRANSFORM_TRANSLATE_Z, z, 0.0, 0.3);
+                Uw_Ashore(p, c);
+            }
+            // The legs at once: a swimmer lying over dry sand is in the air.
+            DelayCommand(0.1, Uw_Legs(p));
         }
         DelayCommand(UW_TICK, Uw_Tick(i, t, nNow));
         return;
@@ -570,8 +646,12 @@ void Uw_Tick(int i, float t, int nClock)
         Uw_S(p, "at", t - UW_TICK);
         Uw_S(p, "tall", Uw_Mid((StringToFloat(Get2DAString("appearance", "WALKDIST", GetAppearanceType(p))) - 1.06) * 0.55, 0.0, 0.35));
         Uw_Body(p, TRUE);
+        // The new body puts the client's camera back to a walker's height: left there until that is over.
+        Uw_S(p, "hold", t + 0.2);
         // Free to look up from below and down from above. New limits reset the client's height a frame later: only here.
         SetCameraLimits(p, 1.0, 89.0);
+        // The client looks for walls from the feet, which are under the drawn bed: it would pull the camera in and let it go.
+        SetCameraFlags(p, CAMERA_FLAG_DISABLE_COLLISION);
     }
     float f = t - Uw_F(p, "at");
     if (f >= UW_TICK)
@@ -582,8 +662,11 @@ void Uw_Tick(int i, float t, int nClock)
     }
     Uw_Frame(p, dt, t);
     // Still, there is nothing to draw between two thoughts.
-    int bStill = Uw_F(p, "vz") == 0.0 && Uw_F(p, "want") == 0.0 && Uw_F(p, "h") < 0.1 && fabs(Uw_F(p, "d") - Uw_F(p, "cz")) < 0.005;
-    DelayCommand(bStill ? UW_TICK : UW_FRAME, Uw_Tick(i, t, nNow));
+    int bStill = !GetLocalInt(p, "uw_late") && Uw_F(p, "vz") == 0.0 && Uw_F(p, "want") == 0.0 && Uw_F(p, "h") < 0.1 && fabs(Uw_F(p, "d") - Uw_F(p, "cz")) < 0.005;
+    // Over the ramp the floor sinks under a swimmer, and in a dive the body does: a camera told its height too seldom
+    // for the client's frames goes in steps, so it is told twice as often then.
+    int bFast = GetLocalInt(p, "uw_ramp") || fabs(Uw_F(p, "vz")) > 0.3;
+    DelayCommand(bStill ? UW_TICK : bFast ? UW_FRAME / 2.0 : UW_FRAME, Uw_Tick(i, t, nNow));
 }
 
 /// This server run's number: a character's locals are saved with it, so a plain TRUE would outlive the run.

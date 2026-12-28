@@ -26,12 +26,20 @@ and sends you there.
 ## The motion
 
 `Uw_Tick` runs for each player in a diving area. Ten times a second it decides (`Uw_Think`): which keys, which fight, which pose.
-Forty times a second it moves the body and the camera (`Uw_Frame`, which is small). A key asks for a speed and the body follows with
+Forty times a second it moves the body and the camera (`Uw_Frame`, which is small),
+and eighty times over the ramp and in a dive, where the camera's height changes fast. A key asks for a speed and the body follows with
 some weight. The bed and the surface brake it.
 
 The client smooths a visual transform by itself when it is told to glide. Each frame sends a new glide, from where the body is now.
 One bug in the game shows here: somebody who comes into sight during a glide sees it from the start. Our Tweaks patch
 mends that.
+
+The client draws a swimmer where they were a moment ago: a third of a second after a click, hardly at all with the keys. Over the
+ramp that matters, for the floor is higher or lower there. `Uw_Lead` looks up where the swimmer was. If yours ride high going out and
+low coming in, change `UW_LAG_CLICK`.
+
+The camera's own collision is off in the water. The client looks for walls from the feet, which are under the drawn bed, so it would
+pull the camera in and let it go again all the time.
 
 ## Fights
 
@@ -65,4 +73,4 @@ Sharks and fish with no player within 45 metres do nothing.
 ## What it costs
 
 Nothing when nobody is in a diving area, but a look at the player list once a second. In one, each player costs a small script 40 times a
-second and each shark one 4 times a second.
+second (80 over the ramp and in a dive) and each shark one 4 times a second.
