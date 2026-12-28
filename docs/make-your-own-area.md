@@ -84,7 +84,7 @@ They come from waypoints. The height of the waypoint does not matter.
 
 | Waypoint's tag | What comes | Local variables |
 |---|---|---|
-| `uw_shark` | a shark that hunts | string `uw_resref`: its blueprint (`nw_sharkmako`, `nw_sharkhammer`, `nw_sharkgoblin`); float `uw_depth`: about how deep, less than 0 |
+| `uw_shark` | a shark that hunts | string `uw_resref`: its blueprint: `nw_sharkmako`, `nw_sharkhammer`, `nw_sharkgoblin` (the game's), `uw_sharkwhite`, `uw_sharktiger`; float `uw_depth`: about how deep, less than 0 |
 | `uw_fish1` | a shoal of small fish | float `uw_depth` |
 | `uw_fish2` | a bigger shoal of tiny fish | float `uw_depth` |
 | `uw_fish3` | a few big fish | float `uw_depth` |
@@ -94,11 +94,13 @@ A dead shark is replaced after 45 seconds. How strong they are is in `uw_c_confi
 Give a shark some 15 metres of open water. It will not swim into the bed or the shore.
 
 A shark of another model works if it swims level when it stands still, like the game's, and has animations named `uwbite` and
-`uwflinch`. `sea/shark_anims.txt` shows ours; every model whose supermodel is `c_sharkmk` has them already.
+`uwflinch`. `sea/shark_anims.txt` shows ours; every model whose supermodel is `c_sharkmk` has them already. Two local variables on
+its blueprint fit it to the script: float `uw_scale`, its size, and string `uw_manner`, nine numbers for how it swims (see
+`UwSea_Manner` in `uw_i_sea.nss`; the last one, from its middle to its nose, matters most, or it bites from inside the diver).
 
 ## Plants, rocks and wrecks
 
-Placeables 16503 to 16519 are ours: "Underwater, kelp 1" and so on. Any other placeable will do if it has no walkmesh.
+Placeables 16503 to 16520 are ours: "Underwater, kelp 1" and so on. Any other placeable will do if it has no walkmesh.
 
 - **Kelp that bends.** Give it the tag `uw_weed` and a local float `uw_tall`, its height in metres (3.5 for kelp 1 and 2, 2.5 for
   kelp 3, times its size).

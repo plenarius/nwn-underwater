@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """mksea.py OUT: the shoals, the kelp, the sharks' bite, and everything else that stands on the bed, all without a walkmesh: a
-placeable's walkmesh blocks a swimmer at every depth. Made from the game's own models (NWN_ROOT) and sea/wreck/."""
-import copy, math, os, random, re, sys
+placeable's walkmesh blocks a swimmer at every depth. Made from the game's own models (NWN_ROOT) and the borrowed ones in sea/."""
+import copy, glob, math, os, random, re, shutil, sys
 import numpy as np
 here = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, here + '/../tools')
 import uwlib
-out = sys.argv[1]; os.makedirs(out, exist_ok=True); R = uwlib.Resources(os.environ['NWN_ROOT'], [here + '/wreck'])
+out = sys.argv[1]; os.makedirs(out, exist_ok=True); R = uwlib.Resources(os.environ['NWN_ROOT'], [here + '/wreck', here + '/things'])
 def put(name, text): open(f'{out}/{name}', 'w', encoding='latin1').write(text)
 
 def block(t, name):
@@ -107,7 +107,7 @@ def chop(n, size=4.0):
 # Copies under a new name, so that no walkmesh is found for them.
 COPY = dict(uw_kelp1='plc_kelp11', uw_kelp2='plc_kelp21', uw_kelp3='plc_kelp31', uw_rock1='plc_rock01', uw_rock2='plc_rock02', uw_rock3='plc_rock03',
             uw_rock4='plc_rock04', uw_rock5='plc_rock05', uw_star='plc_strfsh1', uw_chest='plc_chests', uw_anchor='ptm_anchor01', uw_wreck='wcogwreck1w', uw_hull='wdhull1w',
-            uw_rib='wdrib1w', uw_plank='wdplank1w', uw_mast='wdmmast2w', uw_rudder='wdrudderw')
+            uw_rib='wdrib1w', uw_plank='wdplank1w', uw_mast='wdmmast2w', uw_rudder='wdrudderw', uw_clam='clam_001')
 for new, old in COPY.items():
     t = R.text(old + '.mdl')
     if not t: uwlib.die(f'no model {old}')
@@ -134,7 +134,15 @@ while not on.all():
     for d in ((0, 1), (0, -1), (1, 0), (-1, 0)): s += np.roll(c * on[..., None], d, (0, 1)); k += np.roll(on, d, (0, 1))
     new = ~on & (k > 0); c[new] = s[new] / k[new][:, None]; on |= new
 uwlib.save_tga(np.dstack([c, im[..., 3]]), out + '/uw_kelp_t.tga'); put('uw_kelp.mtr', 'texture0 uw_kelp_t\ntwosided 1\n')
-open(out + '/hullw.dds', 'wb').write(open(here + '/wreck/Hullw.dds', 'rb').read())
+for f in [here + '/wreck/Hullw.dds', *glob.glob(here + '/things/*.dds'), *glob.glob(here + '/sharks/*')]: shutil.copy(f, f'{out}/{os.path.basename(f).lower()}')
 
 # The mako with two more animations; the hammerhead and the goblin shark take theirs from it.
 t = R.text('c_sharkmk.mdl').rstrip(); i = t.lower().rindex('donemodel'); put('c_sharkmk.mdl', t[:i] + open(here + '/shark_anims.txt').read())
+
+# Blueprints for the two sharks that are not the game's: its mako with another look, name, strength and manner (uw_i_sea.nss, UwSea_Manner).
+# The models are 8.6 metres long, more than a diver could reach over.
+for name, look, title, level, scale, manner in (('uw_sharkwhite', 16500, 'Great White Shark', 9, .62, '2.2 6.6 40 2.4 26 8.5 0.9 0.3 2.2 '), ('uw_sharktiger', 16501, 'Tiger Shark', 6, .52, '1.8 5.6 44 2.0 25 7.5 0.8 0.2 1.75 ')):
+    d = uwlib.gff(R.path('nw_sharkmako.utc')); d['Appearance_Type']['value'] = look; d['FirstName']['value'] = {'0': title}; d['Description']['value'] = {}
+    d['TemplateResRef']['value'] = name; d['Tag']['value'] = name; d['ClassList']['value'][0]['ClassLevel']['value'] = level; uwlib.set_var(d, 'uw_manner', manner); uwlib.set_var(d, 'uw_scale', scale)
+    for k in ('HitPoints', 'CurrentHitPoints', 'MaxHitPoints'): d[k]['value'] = level * 7
+    uwlib.put_gff(d, f'{out}/{name}.utc')

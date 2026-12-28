@@ -52,11 +52,13 @@ To build the hak, the demo and the zip from source, see the top of [build.sh](bu
   with an area are not, and reach every depth.
 - An area has one water level.
 - A placeable with a walkmesh of its own stops a swimmer at every depth. Ours have none.
+- The camera does not stop at a wreck or a rock as it does at a wall. Swim close by one and it can end up inside.
 - Seen from above, a very big single piece of a model (over 9 metres) is only a dark shape in the water.
 - The shaders are changed copies of those of game version 8193.37. After a game update they may need to be done again.
 - Only the desktop client was tried, on a processor drawing with Mesa. Phones, tablets and Macs were not.
 
 ## Credits and licence
 
-The swimming animations began as **Quevy**'s Swimming Pheno, and the wreck is **Brother Roth**'s. Everyone is in
+The swimming animations began as **Quevy**'s Swimming Pheno, and the wreck is **Brother Roth**'s. The great
+white and the tiger shark are **PLUSH HYENA of DOOM**'s, the clam is **Vaéi**'s. Everyone is in
 [CREDITS.md](CREDITS.md), with the terms of each part. Our own code is under the [MIT licence](LICENSE).

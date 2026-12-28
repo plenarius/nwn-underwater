@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """rows.py OUT [YOUR_2DA_FOLDER]: puts the rows in 2da/*.txt into the 2DA files your module uses.
-Reads visualeffects, placeables, phenotype and surfacemat.2da from your folder, or from the game (NWN_ROOT) where you have none,
+Reads appearance, visualeffects, placeables, phenotype and surfacemat.2da from your folder, or from the game (NWN_ROOT) where you have none,
 and writes them to OUT with our rows in place. It stops if one of our rows is taken: then change the number in 2da/ and in
 scripts/uw_c_config.nss."""
 import glob, os, re, shlex, sys

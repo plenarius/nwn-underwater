@@ -12,7 +12,7 @@ A phenotype is only a skeleton. Your own armour, head and cloak go on it, so eve
 
 - The large body was phenotype 46. It is 87 now.
 - Two bodies had another model's name inside (`pfh87`, `pfa87`).
-- The large male half-orc and the usual one used the female's animations' place or the wrong one; they use the male's now.
+- The two half-orc men pointed at another body's animations. They have the half-orc man's now.
 - One body that belongs to no player race was left out.
 - The bones are in the same order as in the game's own bodies, and there is a node for the belt.
 - The legs kick, and a swimmer at rest treads water.
@@ -20,7 +20,7 @@ A phenotype is only a skeleton. Your own armour, head and cloak go on it, so eve
 
 ## What we added
 
-128 animations for each body, made by `anim/gen.py`:
+131 animations for each body, made by `anim/gen.py`:
 
 - five of our own: `dv_idle`, `dv_swim`, `dv_down`, `dv_up`, `dv_dash`;
 - every fight, parry, spell and gesture of the game, with the arms and the weapon as they are and the hips, legs and cloak afloat;

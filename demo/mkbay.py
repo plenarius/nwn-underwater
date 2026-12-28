@@ -104,6 +104,7 @@ if __name__ == '__main__':
     put(ROW['uw_wreck'], WX, WY, bed(WX, WY) + .7, 65, 'uw_solid', 'Wreck'); put(ROW['uw_hull'], 50.5, 55.5, turn=20, tag='uw_solid', name='Hull')
     for m, x, y, t in (('uw_rib', 33.5, 56, 40), ('uw_rib', 47.5, 69, 130), ('uw_plank', 36.5, 69.5, 75), ('uw_plank', 45, 53.5, 10), ('uw_mast', 31, 64, 110), ('uw_rudder', 51, 62, 60), ('uw_anchor', 34, 74, 200)): put(ROW[m], x, y, bed(x, y) + .05, t, name=m[3:].title())
     put(ROW['uw_chest'], 38.8, 55.5, bed(38.8, 55.5) - .1, 200, name='Sea chest')
+    put(ROW['uw_clam'], 33.6, 52.4, bed(33.6, 52.4) - .1, 250, name='Clam')
     # Kelp stands in groves, with open water between.
     for cx, cy, n in ((24, 47, 9), (18, 52, 6), (56, 44, 8), (60, 56, 6), (27, 70, 6), (54, 80, 8), (22, 78, 6), (38, 84, 6), (66, 64, 5), (40, 45, 4)):
         for _ in range(n):
@@ -121,7 +122,7 @@ if __name__ == '__main__':
         uwlib.set_var(w, 'uw_depth', float(depth))
         for k, s in v.items(): uwlib.set_var(w, k, s)
         ways.append(w)
-    way('uw_shark', 30, 72, -4.5, 'Mako', uw_resref='nw_sharkmako'); way('uw_shark', 56, 64, -5.5, 'Hammerhead', uw_resref='nw_sharkhammer'); way('uw_shark', 40, 86, -6, 'Goblin shark', uw_resref='nw_sharkgoblin')
+    way('uw_shark', 30, 72, -4.5, 'Mako', uw_resref='nw_sharkmako'); way('uw_shark', 56, 64, -5.5, 'Hammerhead', uw_resref='nw_sharkhammer'); way('uw_shark', 40, 86, -6, 'Great white', uw_resref='uw_sharkwhite')
     for k, x, y, d in ((1, 34, 48, -3), (2, 47, 50, -2.2), (3, 44, 66, -3.5), (2, 25, 56, -3.5), (1, 57, 60, -4)): way(f'uw_fish{k}', x, y, d, 'Fish')
     sound = {'__struct_id': 100, 'AmbientSndDay': f('int', 30), 'AmbientSndDayVol': f('int', 60), 'AmbientSndNight': f('int', 30), 'AmbientSndNitVol': f('int', 60), 'EnvAudio': f('int', 0), 'MusicBattle': f('int', 0), 'MusicDay': f('int', 0), 'MusicDelay': f('int', 0), 'MusicNight': f('int', 0)}
     gff('GIT ', AREA + '.git', {'AreaProperties': {'type': 'struct', '__struct_id': 100, 'value': sound}, **{k: f('list', []) for k in ('Creature List', 'Door List', 'Encounter List', 'List', 'SoundList', 'StoreList', 'TriggerList')}, 'Placeable List': f('list', things), 'WaypointList': f('list', ways)})

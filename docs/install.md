@@ -14,13 +14,13 @@
 
 Add `nwn-underwater` to your module's haks (Edit, Module Properties, Custom Content). `underwater-demo.hak` is only for the demo.
 
-The hak has four 2DA files in it: `phenotype`, `placeables`, `surfacemat`, `visualeffects`. They are the game's own with our rows
-added. **If your haks have any of the four, yours and ours must be put together**, or one hides the other:
+The hak has five 2DA files in it: `appearance`, `phenotype`, `placeables`, `surfacemat`, `visualeffects`. They are the game's own with our rows
+added. **If your haks have any of the five, yours and ours must be put together**, or one hides the other:
 
     export NWN_ROOT=/path/to/the/game
     python3 tools/rows.py merged /path/to/your/2da
 
-`merged` then has all four with your rows and ours. Put them into your top hak. The tool stops when one of our rows is taken by
+`merged` then has all five with your rows and ours. Put them into your top hak. The tool stops when one of our rows is taken by
 something of yours. Our rows are:
 
 | 2DA | Rows | What |
@@ -28,7 +28,8 @@ something of yours. Our rows are:
 | phenotype | 45, 87 | the swim body, and the one for large characters |
 | surfacemat | 24 | water to swim in |
 | visualeffects | 9960 to 9968 | splashes, bubbles, blood, silt |
-| placeables | 16500 to 16519 | fish, kelp, rocks, the wreck |
+| placeables | 16500 to 16520 | fish, kelp, rocks, a clam, the wreck |
+| appearance | 16500, 16501 | the great white and the tiger shark. If you use neither, leave our `appearance.2da` out |
 
 To move the effects or the placeables: change the numbers in `2da/*.txt` and in `scripts/uw_c_config.nss`, compile the scripts
 again and run `rows.py` again. The phenotypes cannot be moved easily: the number is in the names of 24 models.
@@ -42,9 +43,13 @@ In your module's OnModuleLoad script, add one line:
 
     ExecuteScript("uw_load", GetModule());
 
-The compiled scripts are in the hak. You only need the sources to change something: then copy `scripts/*.nss` into your module and
-compile `uw_load`, `uw_event` and `uw_hit` with NWNX's own `.nss` files beside them. Everything you may want to change is in
-`uw_c_config.nss`.
+The compiled scripts are in the hak. You only need the sources to change something: put `scripts/*.nss` and NWNX's own
+`.nss` files into one folder `nss`, and compile the three that run:
+
+    mkdir out; nwn_script_comp --root "$NWN_ROOT" --dirs nss -d out -c nss/uw_load.nss nss/uw_event.nss nss/uw_hit.nss
+
+A hak's scripts win over the module's. So put the three `.ncs` files from `out` into a hak of yours that stands above ours.
+Everything you may want to change is in `uw_c_config.nss`.
 
 ## 3. Look at the log
 

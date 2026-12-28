@@ -12,10 +12,12 @@ Terms on the Vault: "Open - Free & open only if project also open". What we chan
 |---|---|---|---|
 | Swim bodies and their first animations | `anim/base`, `anim/bodies` | Quevy, changed by us | "Open - Free & open only if project also open" |
 | The wreck and its pieces | `sea/wreck` | Brother Roth, [Weathered Shipwreck Placeables](https://neverwintervault.org/project/nwn1/hakpak/original-hakpak/4-weathered-shipwreck-placeables-shipwreck-debris); `sea/mksea.py` cuts them up and takes their walkmeshes away | "Open - Free & open only if project also open" |
+| Great white shark, tiger shark | `sea/sharks` | PLUSH HYENA of DOOM, [Custom Content Challenge August 2015](https://neverwintervault.org/project/nwn1/hakpak/original-hakpak/custom-content-challenge-august-2015-open-seas-rivers), on the game's mako; `sea/mksea.py` makes their blueprints from the game's | "Open - Free & open only if project also open" |
+| Clam | `sea/things` | Vaéi, [Beachlife: Deepmist Clam](https://neverwintervault.org/project/nwn1/hakpak/original-hakpak/beachlife-deepmist-clam) (ERF by Alosynth), without its walkmesh | "Open - Free & open only if project also open" |
 | Animations of fights, spells and gestures | made by `anim/gen.py` | BioWare / Beamdog, worked over by us | for use with the game only |
-| Sharks, single fish, kelp, rocks, starfish, chest, anchor | made by `sea/mksea.py` | BioWare / Beamdog, worked over by us | for use with the game only |
+| The other sharks, single fish, kelp, rocks, starfish, chest, anchor | made by `sea/mksea.py` | BioWare / Beamdog, worked over by us | for use with the game only |
 | `inc_transform`, `inc_fog`, `fst`, `fsparticle`, `fsfbpostpr` | `shaders/` | Beamdog, with lines added by us | for use with the game only |
-| The four 2DA files in the hak | made by `tools/rows.py` | BioWare / Beamdog, with our rows | for use with the game only |
+| The five 2DA files in the hak | made by `tools/rows.py` | BioWare / Beamdog, with our rows | for use with the game only |
 | `inc_uw_water`, `inc_uw_screen` | `shaders/` | plenarius | MIT |
 | Scripts | `scripts/`, `demo/*.nss` | plenarius | MIT |
 | Effects and sounds | made by `fx/` (all computed; no recordings, no pictures) | plenarius | MIT |

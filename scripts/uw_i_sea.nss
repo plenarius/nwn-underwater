@@ -8,7 +8,7 @@
 ///
 /// What an area has comes from waypoints: tag uw_shark (local string uw_resref: the creature's blueprint; its height does
 /// not matter, local float uw_depth does), tags uw_fish1, uw_fish2, uw_fish3 (a shoal; uw_depth). Placeables tagged
-/// uw_weed with a local float uw_tall (their height) bend aside for swimmers. A local float uw_scale resizes any placeable.
+/// uw_weed with a local float uw_tall (their height) bend aside for swimmers. A local float uw_scale resizes any placeable, and a shark by its blueprint.
 #include "uw_i_main"
 
 const float UW_SEA_BEAT = 0.25;   // seconds between two steps
@@ -750,6 +750,8 @@ void UwSea_Shark(object oHome, location l)
     Uw_S(o, "b", fDepth);
     Uw_S(o, "d", fDepth);
     UwSea_Manner(o, GetAppearanceType(o));
+    if (GetLocalFloat(o, "uw_scale") > 0.0)
+        SetObjectVisualTransform(o, OBJECT_VISUAL_TRANSFORM_SCALE, GetLocalFloat(o, "uw_scale"));
     UwSea_S(o, "home", fDepth);
     UwSea_S(o, "phase", IntToFloat(Random(360)));
     UwSea_S(o, "x", v.x);

@@ -19,3 +19,4 @@
 16517 Label="Underwater, wreck, planks" ModelName=uw_plank BodyBag=0 LowGore=0 Static=0
 16518 Label="Underwater, wreck, mast" ModelName=uw_mast BodyBag=0 LowGore=0 Static=0
 16519 Label="Underwater, wreck, rudder" ModelName=uw_rudder BodyBag=0 LowGore=0 Static=0
+16520 Label="Underwater, clam" ModelName=uw_clam BodyBag=0 LowGore=0 Static=0
