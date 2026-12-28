@@ -5,15 +5,11 @@ import math, os, random, sys
 import numpy as np
 here = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, here + '/../tools')
 import uwlib
-from uwlib import num
+from uwlib import num, noise
 OUT = sys.argv[1]; os.makedirs(OUT, exist_ok=True); R = uwlib.Resources(os.environ['NWN_ROOT'])
 W, H, SET, AREA, WADE = 8, 10, 'uw_beach', 'uw_bay', -0.9      # tiles; the water's surface is at 0; deeper than WADE is deep water
 
 # --- the ground: one function of the place ---------------------------------------------------------------------------
-def noise(x, y, cell, seed):
-    x, y = np.asarray(x) / cell + 1000, np.asarray(y) / cell + 1000; i, j = np.floor(x).astype(int), np.floor(y).astype(int); u, v = x - i, y - j; u, v = u*u*(3 - 2*u), v*v*(3 - 2*v)
-    h = lambda a, b: np.modf(np.abs(np.sin(a * 127.1 + b * 311.7 + seed * 74.7) * 43758.5453))[0]
-    return (h(i, j) * (1-u) + h(i+1, j) * u) * (1-v) + (h(i, j+1) * (1-u) + h(i+1, j+1) * u) * v - .5
 def ease(x, a, b): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 def shore(x): return 24 + 2.5 * np.sin(x / 11) + 1.5 * np.sin(x / 5 + 1)
 MOUNDS = [(20, 60, 3.6, 4.0), (61, 74, 4.8, 5.5), (64, 48, 2.6, 3.4), (28, 84, 3.8, 4.5), (13, 73, 3.0, 3.2)]           # x, y, height, radius

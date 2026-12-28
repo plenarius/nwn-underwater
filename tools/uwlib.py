@@ -151,6 +151,11 @@ class Mdl:
                       lambda m: re.sub(re.escape(old), new, m[1], flags=re.I), t)
 
 # --- geometry ------------------------------------------------------------------------------------------------------
+def noise(x, y, cell, seed):
+    """Smooth hills of width `cell`, from -.5 to .5, the same for a place whoever asks."""
+    x, y = np.asarray(x) / cell + 1000, np.asarray(y) / cell + 1000; i, j = np.floor(x).astype(int), np.floor(y).astype(int); u, v = x - i, y - j; u, v = u*u*(3 - 2*u), v*v*(3 - 2*v)
+    h = lambda a, b: np.modf(np.abs(np.sin(a * 127.1 + b * 311.7 + seed * 74.7) * 43758.5453))[0]
+    return (h(i, j) * (1-u) + h(i+1, j) * u) * (1-v) + (h(i, j+1) * (1-u) + h(i+1, j+1) * u) * v - .5
 def refine(V, F, longest, pick=None, extra=()):
     """Halves every edge longer than `longest` of the faces `pick` chooses, neighbours along with them, so nothing tears.
     V: list of points; F: list of (corner indices, tag); extra: per-corner tables, as [(rows, corner indices per face)]."""
@@ -207,6 +212,11 @@ def aabb(V, F):
         if len(i) > 1:
             c = cen[i]; o = np.argsort(c[:, int(np.argmax(np.ptp(c[:, :2], axis=0)))], kind='stable'); h = len(i) // 2; todo += [i[o[h:]], i[o[:h]]]
     return out
+def mesh_node(name, parent, tex, V, N, T, F, FT):
+    """A drawn mesh. FT: the faces' corners in T, which has more rows than V where the texture is laid from two sides."""
+    L = [f'node trimesh {name}', f'  parent {parent}', '  position 0 0 0', '  orientation 0 0 0 0', '  ambient 1 1 1', '  diffuse 1 1 1', '  specular 0 0 0', '  shininess 1', '  render 1', '  shadow 0', f'  bitmap {tex}']
+    for k, A in (('verts', V), ('normals', N), ('tverts', T)): L += [f'  {k} {len(A)}'] + ['    ' + ' '.join(num(float(c)) for c in r) for r in A]
+    return L + [f'  faces {len(F)}'] + [f'    {a} {b} {c} 1 {d} {e} {f} 0' for (a, b, c), (d, e, f) in zip(F, FT)] + ['endnode']
 def walk_node(name, parent, V, F, mats):
     L = [f'node aabb {name}', f'  parent {parent}', '  position 0 0 0', '  orientation 0 0 0 0', '  ambient 0 0 0', '  diffuse 1 1 1', '  specular 0 0 0', '  shininess 0', '  render 0', '  shadow 0', '  bitmap NULL', f'  verts {len(V)}']
     L += ['    ' + ' '.join(num(float(c)) for c in v) for v in V] + [f'  faces {len(F)}'] + [f'    {a} {b} {c} 1 0 0 0 {m}' for (a, b, c), m in zip(F, mats)]

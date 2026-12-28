@@ -12,7 +12,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import uwlib
 from uwlib import Mdl, Tileset, num
-SWIM, NECK = 24, 0.9                       # scripts/uw_c_config.nss has the same two
+SWIM, NECK, BANK = 24, 0.9, 1                       # scripts/uw_c_config.nss has the same two
 
 def args():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -23,6 +23,8 @@ def args():
     p.add_argument('--water', default='17,24', help='the walkmesh materials to turn into swim water (17 deep water; add 6 for shallow water)')
     p.add_argument('--depth', type=float, default=0, help='how deep the floor lies under the surface (default: as deep as the drawn bed)')
     p.add_argument('--deepen', type=float, default=0, help='push the drawn bed down by so many metres, for tiles with shallow water')
+    p.add_argument('--bed', metavar='TEXTURE', help='draw the bed with this texture and give it low hills, for tiles whose bed is black; trs02_sand01 is the demo\'s sand')
+    p.add_argument('--bank', type=float, default=0, metavar='M', help='let people walk over banks up to M metres over the water that the tileset closes')
     p.add_argument('--ramp', type=float, default=24, help='metres from the shore to the full depth'); p.add_argument('--grid', type=float, default=1, help='size of a cell of the bed grid'); p.add_argument('--edge', type=float, default=2.5, help='longest side of a triangle of the swim floor')
     a = p.parse_args(); a.name = (a.name or 'uw_' + a.area)[:11].lower(); return a
 
@@ -40,6 +42,27 @@ class Tile:
     def local(s, P): return turned(np.asarray(P) - s.c, -s.o)
 def own(n):
     p = np.array([float(c) for c in (n.get('position') or [0, 0, 0])[:3]]); q = [float(c) for c in (n.get('orientation') or [0]*4)[:4]]; return uwlib.quat_matrix(*q), p
+
+def slope_out(t, walks, out=.35):
+    """Many banks lean over the water. The game finds its way in plan and can't cross a fold: what hangs over is moved out, a little at
+    a time, until every face of the bank and the water lies open to the sky."""
+    ours = t.swim | (t.mat == BANK); F = t.F[ours]; fixed = np.zeros(len(t.V), bool); fixed[t.F[~ours]] = True; P = t.V[:, :2]
+    edge = np.abs(P / 10 - np.round(P / 10)) < 1e-3; foot = np.intersect1d(t.F[t.mat == BANK], t.F[t.swim]); top = np.setdiff1d(np.intersect1d(F, t.F[~ours & np.isin(t.mat, list(walks))]), foot)
+    for b in foot:      # on the tile's border: only along it, and by a rule of the border alone, so that the next tile does the same
+        if edge[b].sum() != 1: continue
+        k = int(np.argmax(edge[b])); near = t.V[t.F[t.swim & (t.F == b).any(1)]].mean(1)[:, 1-k].mean() - P[b, 1-k]; c = [q for q in P[top] if abs(q[k] - P[b, k]) < .01]
+        if c:
+            q = min(c, key=lambda q: abs(q[1-k] - P[b, 1-k])); n = np.sign(near)
+            if abs(P[b, 1-k] - q[1-k]) < 1.5 and (P[b, 1-k] - q[1-k]) * n < out: P[b, 1-k] = q[1-k] + n * out
+    free = ~fixed & ~edge.any(1)
+    for _ in range(400):
+        moved = False
+        for f in F:
+            A = P[f]; e = A[[2, 0, 1]] - A[[1, 2, 0]]; area = (e[2, 0] * -e[1, 1] + e[2, 1] * e[1, 0]) / 2; want = .06 * np.hypot(*e.T).max()
+            if area >= want * .99: continue
+            g = np.stack([-e[:, 1], e[:, 0]], 1) / 2 * free[f][:, None]; k = (g * g).sum()
+            if k > 1e-9: P[f] += g * min((want - area) / k, .5 / np.sqrt(k)); moved = True
+        if not moved: break
 
 def drawn(m, water_z, tile):
     """What a tile shows, as (node, world triangles), without its water."""
@@ -64,13 +87,21 @@ def main():
     if not any(t.swim.any() for t in tiles):
         seen = sorted({int(m) for t in tiles for m in t.mat}); uwlib.die(f'no walkmesh of materials {a.water} below {Z}. This area has {seen}: name its water with --water')
 
+    # A bank is a strip nobody may walk on, between the water and the ground.
+    if a.bank:
+        wetp = np.concatenate([t.V[np.unique(t.F[t.swim])] for t in tiles if t.swim.any()])[:, :2]
+        for t in tiles:
+            z = t.V[t.F][..., 2]; k = np.flatnonzero(~t.swim & ~np.isin(t.mat, list(walks)) & (z.min(1) > Z - 2.5) & (z.max(1) <= Z + a.bank)); c = t.V[t.F[k]].mean(1)[:, :2]
+            t.mat[[i for i, q in zip(k, c) if np.abs(wetp - q).max(1).min() < 2]] = BANK
+            slope_out(t, walks)
+
     # The shore: where swim water meets ground one can walk on. There the floor keeps its height, so that one walks in and out.
     def edges(t, faces):
         P = t.V[t.F[faces]]; return np.concatenate([np.stack([P[:, k], P[:, (k+1) % 3]], 1) for k in range(3)]) if len(P) else np.zeros((0, 2, 3))
-    q = np.linspace(0, 1, 41)[:, None, None]; dots = lambda E: (E[None, :, 0] * (1-q) + E[None, :, 1] * q).reshape(-1, 3); key = lambda P: np.round(P[:, :2] / .2).astype(int)
-    land = {tuple(k) for t in tiles for k in key(dots(edges(t, ~t.swim & np.isin(t.mat, list(walks - water)))))}; land |= {(x+i, y+j) for x, y in land for i in (-1, 0, 1) for j in (-1, 0, 1)}
+    q = np.linspace(0, 1, 41)[:, None, None]; dots = lambda E: (E[None, :, 0] * (1-q) + E[None, :, 1] * q).reshape(-1, 3); key = lambda P: np.round(P / [.2, .2, .5]).astype(int)
+    land = {tuple(k) for t in tiles for k in key(dots(edges(t, ~t.swim & np.isin(t.mat, list(walks - water)))))}; land |= {(x+i, y+j, z+k) for x, y, z in land for i in (-1, 0, 1) for j in (-1, 0, 1) for k in (-1, 0, 1)}
     P = np.concatenate([dots(edges(t, t.swim)) for t in tiles]); on = np.array([tuple(k) in land for k in key(P)]); P = P[on]; shore = P[np.unique(np.round(P[:, :2] / .5).astype(int), axis=0, return_index=True)[1]] if len(P) else P
-    if not len(shore): print('note: this water has no shore one can walk in from. People need another way into it, such as a door or a jump by script.')
+    if not len(shore): print('note: this water has no shore one can walk in from. --bank 1.5 opens banks up to 1.5 metres high; or people need another way in, such as a door or a jump by script.')
     cells = np.zeros((0, 2)) if not len(shore) else shore[:, :2]
     def far(xy):
         """Metres to the shore."""
@@ -82,13 +113,20 @@ def main():
     # The drawn bed, over the water only: the highest thing under the surface.
     models = {}
     for t in tiles: models.setdefault(t.model, Mdl(t.mdl))
-    g = a.grid; cols, rows = round(W * 10 / g), round(H * 10 / g); wet = np.full((rows, cols), -np.inf); bed = np.full((rows, cols), -np.inf); high = np.full((rows, cols), -np.inf); down = {}
+    g = a.grid; cols, rows = round(W * 10 / g), round(H * 10 / g); wet = np.full((rows, cols), -np.inf); bed = np.full((rows, cols), -np.inf); high = np.full((rows, cols), -np.inf); down, sand = {}, {}
     for n, t in enumerate(tiles):
         if not t.swim.any(): continue
         uwlib.raster(t.V[t.F[t.swim]] * [1, 1, 0], g, wet.shape, wet)
         for node, V, P in drawn(models[t.model], Z, t):
+            if a.bed:
+                k = (P[..., 2].max(1) <= Z + .05) & (P[..., 2].min(1) < Z - .3)
+                if k.any() and np.ptp(P[k][..., :2].reshape(-1, 2), axis=0).max() > 2:
+                    use, q = np.unique(node.faces()[k, :3], return_inverse=True); B, G, _ = uwlib.refine(V[use], [(tuple(map(int, f)), 0) for f in q.reshape(-1, 3)], 1.7); B = np.array(B); G = np.array([f for f, _ in G])
+                    low = np.where(B[:, 2] < Z - .3, a.deepen * ease(far(B[:, :2])), 0); low -= (uwlib.noise(B[:, 0], B[:, 1], 9, 2) * 1.2 + uwlib.noise(B[:, 0], B[:, 1], 3, 5) * .3) * np.clip((Z - .3 - B[:, 2] + low) / 4, 0, 1)
+                    B[:, 2] -= low; sand.setdefault(n, []).append((node.name, k, B, G)); uwlib.raster(B[G], g, bed.shape, bed); P = P[~k]
             if a.deepen:
                 under = V[:, 2] < Z - .3; D = np.where(under, a.deepen * ease(far(V[:, :2])), 0); down[n, node.name] = D; V = V - np.stack([0*D, 0*D, D], 1); P = V[node.faces()[:, :3]]
+                if a.bed and sand.get(n) and sand[n][-1][0] == node.name: P = P[~sand[n][-1][1]]
             uwlib.raster(P[P[..., 2].max(1) < Z + .05], g, bed.shape, bed); uwlib.raster(P[P[..., 2].max(1) >= Z + .05], g, high.shape, high)
     # A rock that comes out of the water is a wall there; leaves and beams high over it are not.
     bed = np.where((high > Z - .5) & (high < Z + 1.5), high, np.maximum(bed, np.where(high < Z, high, -np.inf))); sea = np.isfinite(wet); lost = sea & ~np.isfinite(bed)
@@ -96,7 +134,15 @@ def main():
     solid = solids(R, git, bed.shape, g)
     bed = np.where(sea, np.maximum(bed, solid), 99.0); deep = max(a.depth, Z - np.percentile(bed[sea], 5)) if not a.depth else a.depth
     full = Z - NECK - max(deep - NECK, .5); print(f'water: {sea.sum() * g * g:.0f} m2; the bed is {Z - bed[sea].max():.1f} to {Z - bed[sea].min():.1f} m under the surface; the floor goes to {Z - full:.1f} m')
+    if a.bed and not (R.path(a.bed + '.dds') or R.path(a.bed + '.tga')): print(f'note: no texture {a.bed} in the haks you named or in the game')
     if deep < 3: print('note: that is shallow for diving. --deepen 5 pushes the drawn bed down by five metres.')
+
+    # The sand's normals, over the tiles' borders, or each border would show as a line.
+    slope = {}; spot = lambda P: map(tuple, np.round(P / .02).astype(int))
+    for _, _, B, G in (s for l in sand.values() for s in l):
+        T = B[G]; c = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
+        for j in range(3):
+            for k, v in zip(spot(T[:, j]), c): slope[k] = slope.get(k, 0) + v
 
     # New tiles: one for every place with swim water, since the ramp is different in each.
     models_out = []; count = 0
@@ -109,6 +155,13 @@ def main():
             D = down.get((n, x.name))
             if D is not None and np.any(D):
                 Rm, _ = m.matrix(x); v = x.verts() - np.stack([0*D, 0*D, D], 1) @ Rm; x.tab['verts'] = [list(map(float, r)) for r in v]; x.tab.pop('normals', None); x.tab.pop('tangents', None)
+        for j, (old_node, k, B, G) in enumerate(sand.get(n, [])):
+            x = m.by[old_node.lower()]; x.tab['faces'] = [f for f, gone in zip(x.tab['faces'], k) if not gone]
+            N = np.array([slope[q] for q in spot(B)]); N /= np.maximum(np.linalg.norm(N, axis=1), 1e-6)[:, None]
+            # Laid from above; on steep faces from the side.
+            uv = np.concatenate([np.stack([B[:, 0], B[:, 1], 0*B[:, 0]], 1), np.stack([B[:, 0] + B[:, 1], B[:, 2], 0*B[:, 0]], 1)]) / 5; c = np.cross(B[G[:, 1]] - B[G[:, 0]], B[G[:, 2]] - B[G[:, 0]]); steep = np.abs(c[:, 2]) < .5 * np.linalg.norm(c, axis=1)
+            m.nodes.append(Mdl('\n'.join(['beginmodelgeom x', *uwlib.mesh_node(f'uw_sand{j}', t.model, a.bed, t.local(B), turned(N, -t.o), uv, G, G + len(B) * steep[:, None]), 'endmodelgeom x'])).nodes[0])
+        m.nodes = [x for x in m.nodes if 'faces' not in x.tab or x.tab['faces'] or any((y.get('parent') or [''])[0].lower() == x.name.lower() for y in m.nodes)]; i = next(i for i, x in enumerate(m.nodes) if x.type == 'aabb')
         node = uwlib.walk_node(m.nodes[i].name, t.model, V, F, M); mod = Mdl('\n'.join(['beginmodelgeom x', *node, 'endmodelgeom x'])); mod.nodes[0].text = lambda node=node: node; m.nodes[i] = mod.nodes[0]
         put = lambda e, s: open(f'{a.out}/{name}{e}', 'w', encoding='latin1').write(s); put('.mdl', m.text(t.model, name)); put('.wok', Mdlwok(node, t.model, name)); count += 1
         L[n]['Tile_ID']['value'] = S.copy(L[n]['Tile_ID']['value'], name)
