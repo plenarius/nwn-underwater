@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """mksea.py OUT: the shoals, the kelp, the sharks' bite, and everything else that stands on the bed, all without a walkmesh: a
 placeable's walkmesh blocks a swimmer at every depth. Made from the game's own models (NWN_ROOT) and sea/wreck/."""
-import math, os, random, re, sys
+import copy, math, os, random, re, sys
 import numpy as np
 here = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, here + '/../tools')
 import uwlib
@@ -91,6 +91,19 @@ shoal('uw_shoal1', 'plc_fish01', 26, (0.9, 1.5, 0.55), 1.5, 1)
 shoal('uw_shoal2', 'plc_fish02', 34, (1.0, 1.8, 0.7), 1.1, 2)
 shoal('uw_shoal3', 'plc_fish03', 14, (1.1, 1.5, 0.6), 2.4, 3)
 
+def chop(n, size=4.0):
+    """A big mesh as several small ones. From above, the shaders show small things under water clearly and leave big ones to the game,
+    which takes them for ground: a hull would be a shadow with bright ribs in it."""
+    V, F = n.verts(), n.faces()
+    if np.linalg.norm(np.ptp(V, axis=0)) < 8.5: return [n]
+    cell = np.floor(V[F[:, :3]].mean(1) / size).astype(int); out = []
+    for i, c in enumerate(np.unique(cell, axis=0)):
+        G = F[(cell == c).all(1)]; use, g = np.unique(G[:, :3], return_inverse=True); g = g.reshape(-1, 3); m = copy.deepcopy(n); m.name = f'{n.name}_{i}'; m.lines[0] = f'node {n.type} {m.name}'
+        for k in ('verts', 'normals', 'colors', 'tangents'):
+            if k in n.tab: m.tab[k] = [n.tab[k][u] for u in use]
+        m.tab['faces'] = [[*a, b[3], *b[4:]] for a, b in zip(g.tolist(), G.tolist())]; out.append(m)
+    return out
+
 # Copies under a new name, so that no walkmesh is found for them.
 COPY = dict(uw_kelp1='plc_kelp11', uw_kelp2='plc_kelp21', uw_kelp3='plc_kelp31', uw_rock1='plc_rock01', uw_rock2='plc_rock02', uw_rock3='plc_rock03',
             uw_rock4='plc_rock04', uw_rock5='plc_rock05', uw_star='plc_strfsh1', uw_chest='plc_chests', uw_anchor='ptm_anchor01', uw_wreck='wcogwreck1w', uw_hull='wdhull1w',
@@ -110,6 +123,8 @@ for new, old in COPY.items():
             for k, v in enumerate(n.tab.get('normals', [])):
                 if sum(abs(float(c)) for c in v) < .1: x = np.array([*map(float, n.tab['verts'][k][:2]), .15]); n.tab['normals'][k] = list(map(float, x / np.linalg.norm(x)))
         t = m.text()
+    if new == 'uw_wreck':
+        m = uwlib.Mdl(t); m.nodes = [q for n in m.nodes for q in (chop(n) if n.type == 'trimesh' and 'faces' in n.tab and (n.get('render') or ['1'])[0] != '0' else [n])]; t = m.text()
     put(new + '.mdl', t)
 
 # The kelp's texture with its colour spread out under the cut-away parts, which else shine white at the leaves' edges.
