@@ -1,0 +1,2 @@
+# Row, then column=value; columns left out are ****. tools/rows.py puts these into a copy of your own surfacemat.2da.
+24 Label=SwimWater Walk=1 WalkCheck=1 LineOfSight=1 Sound=WT Name=Water IsWater=1 Visual=fx_step_splash

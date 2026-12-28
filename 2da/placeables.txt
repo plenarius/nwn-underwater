@@ -1,0 +1,21 @@
+# Row, then column=value; columns left out are ****. tools/rows.py puts these into a copy of your own placeables.2da.
+16500 Label="Underwater, shoal, small" ModelName=uw_shoal1 BodyBag=0 LowGore=0 Static=0
+16501 Label="Underwater, shoal, tiny" ModelName=uw_shoal2 BodyBag=0 LowGore=0 Static=0
+16502 Label="Underwater, shoal, big fish" ModelName=uw_shoal3 BodyBag=0 LowGore=0 Static=0
+16503 Label="Underwater, kelp 1" ModelName=uw_kelp1 BodyBag=0 LowGore=0 Static=0
+16504 Label="Underwater, kelp 2" ModelName=uw_kelp2 BodyBag=0 LowGore=0 Static=0
+16505 Label="Underwater, kelp 3" ModelName=uw_kelp3 BodyBag=0 LowGore=0 Static=0
+16506 Label="Underwater, rock 1" ModelName=uw_rock1 BodyBag=0 LowGore=0 Static=0
+16507 Label="Underwater, rock 2" ModelName=uw_rock2 BodyBag=0 LowGore=0 Static=0
+16508 Label="Underwater, rock 3" ModelName=uw_rock3 BodyBag=0 LowGore=0 Static=0
+16509 Label="Underwater, rock 4" ModelName=uw_rock4 BodyBag=0 LowGore=0 Static=0
+16510 Label="Underwater, rock 5" ModelName=uw_rock5 BodyBag=0 LowGore=0 Static=0
+16511 Label="Underwater, starfish" ModelName=uw_star BodyBag=0 LowGore=0 Static=0
+16512 Label="Underwater, chest" ModelName=uw_chest BodyBag=0 LowGore=0 Static=0
+16513 Label="Underwater, anchor" ModelName=uw_anchor BodyBag=0 LowGore=0 Static=0
+16514 Label="Underwater, wreck" ModelName=uw_wreck BodyBag=0 LowGore=0 Static=0
+16515 Label="Underwater, wreck, hull" ModelName=uw_hull BodyBag=0 LowGore=0 Static=0
+16516 Label="Underwater, wreck, rib" ModelName=uw_rib BodyBag=0 LowGore=0 Static=0
+16517 Label="Underwater, wreck, planks" ModelName=uw_plank BodyBag=0 LowGore=0 Static=0
+16518 Label="Underwater, wreck, mast" ModelName=uw_mast BodyBag=0 LowGore=0 Static=0
+16519 Label="Underwater, wreck, rudder" ModelName=uw_rudder BodyBag=0 LowGore=0 Static=0

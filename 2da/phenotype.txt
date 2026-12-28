@@ -1,0 +1,3 @@
+# Row, then column=value; columns left out are ****. tools/rows.py puts these into a copy of your own phenotype.2da.
+45 Label=Swim DefaultPhenoType=0
+87 Label=Swim_Large DefaultPhenoType=2

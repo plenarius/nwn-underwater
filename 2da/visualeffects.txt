@@ -1,0 +1,10 @@
+# Row, then column=value; columns left out are ****. tools/rows.py puts these into a copy of your own visualeffects.2da.
+9960 Label=UW_SPLASH_SMALL Type_FD=F OrientWithGround=0 Imp_Root_M_Node=uwf_in_s OrientWithObject=0
+9961 Label=UW_SPLASH_LARGE Type_FD=F OrientWithGround=0 Imp_Root_M_Node=uwf_in_l OrientWithObject=0
+9962 Label=UW_SURFACE Type_FD=F OrientWithGround=0 Imp_Root_M_Node=uwf_up OrientWithObject=0
+9963 Label=UW_BREATH Type_FD=F OrientWithGround=0 Imp_HeadCon_Node=uwf_breath OrientWithObject=0
+9964 Label=UW_TRAIL Type_FD=F OrientWithGround=0 Imp_Impact_Node=uwf_trail OrientWithObject=0
+9965 Label=UW_BURST Type_FD=F OrientWithGround=0 Imp_Impact_Node=uwf_burst OrientWithObject=0
+9966 Label=UW_BLOOD Type_FD=F OrientWithGround=0 Imp_Impact_Node=uwf_blood OrientWithObject=0
+9967 Label=UW_SILT Type_FD=F OrientWithGround=0 Imp_Root_M_Node=uwf_silt OrientWithObject=0
+9968 Label=UW_DRIP Type_FD=F OrientWithGround=0 Imp_Impact_Node=uwf_drip OrientWithObject=0
