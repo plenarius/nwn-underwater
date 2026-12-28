@@ -27,7 +27,7 @@ const int UW_KEY_UP = 8;         // strafe right: E
 const int UW_WATER = 24;         // surfacemat.2da: the swim floor
 const int UW_BODY = 45;          // phenotype.2da: the swim body, and the one for the large phenotype. The number is also
 const int UW_BODY_LARGE = 87;    //   part of the body models' names (pmh45.mdl), so these two are not easily changed
-const int UW_FX_FIRST = 9960;    // visualeffects.2da: nine rows from here
+const int UW_FX_FIRST = 9960;    // visualeffects.2da: ten rows from here
 const int UW_THING_FIRST = 16500; // placeables.2da: the three shoals are the first three
 const int UW_AUDIO = 8;          // AUDIOSTREAM_IDENTIFIER_8: the hush of the deep
 // The player's shader slot the water uses. The shaders have the same choice in shaders/inc_uw_water.shd (UW_SLOT).

@@ -8,3 +8,4 @@
 9966 Label=UW_BLOOD Type_FD=F OrientWithGround=0 Imp_Impact_Node=uwf_blood OrientWithObject=0
 9967 Label=UW_SILT Type_FD=F OrientWithGround=0 Imp_Root_M_Node=uwf_silt OrientWithObject=0
 9968 Label=UW_DRIP Type_FD=F OrientWithGround=0 Imp_Impact_Node=uwf_drip OrientWithObject=0
+9969 Label=UW_WAKE Type_FD=F OrientWithGround=0 Imp_Root_M_Node=uwf_wake OrientWithObject=0

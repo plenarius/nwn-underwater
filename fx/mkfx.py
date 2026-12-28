@@ -117,6 +117,9 @@ def bubbles(n, life, rise, spread, size, box, vel, rnd, stop=0, rate=0, alpha=.7
              alphaStart=alpha, alphaMid=alpha * .9, alphaEnd=0, percentMid=.7, **col(BUB))
     return E((0, 0, 0), stop, update=F, birthrate=rate, **s) if rate else E((0, 0, 0), birthrate=n, **s)
 
+# Round a swimmer at the surface, again and again: rings, and a little foam left behind.
+model('uwf_wake', 2.0, ripple(3, 1.8), E((0, 0, .03), texture='uwf_foam', render=FLAT, birthrate=1, lifeExp=1.5, velocity=0, spread=0, particleRot=0, sizeStart=.45, sizeMid=.8, sizeEnd=1.2,
+  alphaStart=.5, alphaMid=.25, alphaEnd=0, percentMid=.3))
 model('uwf_in_s', 3.0, *splash(.8, 1))
 model('uwf_in_l', 3.4, *splash(1.45, 1.7))
 model('uwf_up', 3.4, ripple(5, 2.4),

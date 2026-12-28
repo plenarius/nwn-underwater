@@ -110,13 +110,14 @@ bool UwSeaMoves()
 #endif
 #if SHADER_TYPE == 1 && LIGHTING == 1
 // The game's water is painted over all that moves below it. Seen from over the water, a creature's depth is moved up to
-// just over the surface (deeper parts behind shallower ones), and it wavers a little.
+// just over the surface (deeper parts behind shallower ones: else a thing on the bed shows through a swimmer's waist),
+// and it wavers a little.
 void UwLift(inout highp vec4 at, highp vec3 view)
 {
     highp vec3 p = (m_view_inv * vec4(view, 1.0)).xyz;
     highp float deep = uwSurface - p.z, over = cameraPosition.z - uwSurface;
     if (deep <= 0.0 || over <= 0.0) return;
-    highp float s = over / (over + deep) * (1.0 - 0.04 * smoothstep(0.0, 0.3, deep) * (1.0 - 0.5 * min(deep / 12.0, 1.0)));
+    highp float s = over / (over + deep) * (1.0 - smoothstep(0.0, 0.06, deep) * mix(0.04, 0.018, min(deep / 3.0, 1.0)));
     s = max(s, 1.3 * nearClip / max(-view.z, 0.01));
     highp vec4 q = m_proj * vec4(view * s, 1.0);
     at.z = q.z / q.w * at.w;
@@ -154,13 +155,21 @@ void UwSeaEdge(inout vec3 c, vec3 behind)
 void UwSeaAbove(inout vec3 c, highp vec3 p, vec3 dir)
 {
     float deep = uwSurface - p.z;
-    if (deep <= 0.0 || !UwSeaMoves()) return;
+    if (deep < -0.05 || !UwSeaMoves()) return;
+    // A thin wet line where the water meets the body.
+    highp float t = UwSeaTime();
+    float line = 1.0 - smoothstep(0.008, 0.035, abs(deep + 0.012 * sin(p.x * 13.0 + t * 3.1) + 0.012 * sin(p.y * 11.0 - t * 2.6)));
+    vec3 foam = vec3(0.70, 0.80, 0.82) * min(UwLuma(lightAreaAmbient + lightAreaDiffuse), 1.0);
+    if (deep <= 0.0) { c = mix(c, foam, 0.35 * line); return; }
     float down = max(-dir.z, 0.05), glare = 1.0 - down;
     glare *= glare;
     float clear = exp(-0.22 * (deep + min(deep / down, 12.0)) * 0.5) * (1.0 - 0.75 * glare * glare);
+    // The surface itself takes some of the sight at once: a swimmer's legs are in the water, not over it.
+    clear *= mix(1.0, mix(0.42, 0.95, smoothstep(0.8, 4.0, deep)), smoothstep(0.0, 0.10, deep));
     // The game's own water, paler toward the horizon: any other colour makes a cut-out of a big thing.
     vec3 murk = mix(vec3(0.200, 0.262, 0.265), vec3(0.34, 0.40, 0.41), glare * glare) * min(UwLuma(lightAreaAmbient + lightAreaDiffuse), 1.0);
-    c = mix(murk, c * vec3(0.80, 0.97, 1.0), mix(1.0, clear, smoothstep(0.0, 0.25, deep)));
+    c = mix(murk, c * vec3(0.80, 0.97, 1.0), mix(1.0, clear, smoothstep(0.0, 0.10, deep)));
+    c = mix(c, foam, 0.35 * line);
 #if NO_DISCARD != 1
     // Leaves' soft edges: shiny water comes after them, so they would blend with the dry bed and keep the water out.
     if (materialFrontDiffuse.a > 0.99)

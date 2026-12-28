@@ -16,7 +16,9 @@
 const float UW_TICK = 0.1;
 const float UW_FRAME = 0.025;
 const float UW_GLIDE = 0.25;     // each glide's length: a little over the client's 0.2 s between updates
-const float UW_LAG = 0.17;       // how far behind the server a client draws a walking creature
+const float UW_LAG = 0.05;       // the floor under a moving swimmer is taken this far ahead of the server: too far, and they
+                                 // ride high out to sea and low back in. With the keys the client moves its own player,
+const float UW_LAG_CLICK = -0.10; // after a click it follows the server, later
 const float UW_EASE = 0.426;     // 1 - e^(-UW_GLIDE / UW_WEIGHT), and so for the brake
 const float UW_TURN = 0.3;       // seconds for the body to come most of the way to its new lean
 const float UW_TRAIL = 0.22;     // seconds the camera is behind the body
@@ -120,7 +122,8 @@ float Uw_Lift(object o, float fDepth, vector vLead)
         float z = GetGroundHeight(Location(GetArea(o), v + vLead, 0.0));
         v.z = fabs(z - v.z) < 2.0 ? z : v.z;
     }
-    return Uw_Z(o) - UW_NECK - v.z + fDepth;
+    // At the surface a tall swimmer lies deeper, or the water would reach only their waist (Uw_Think).
+    return Uw_Z(o) - UW_NECK - v.z + fDepth - (fDepth > -0.7 ? Uw_F(o, "sink") * (1.0 + (fDepth < 0.0 ? fDepth : 0.0) / 0.7) : 0.0);
 }
 
 /// A sea creature's glide, ten times a second.
@@ -163,7 +166,7 @@ void Uw_Clear(object p)
     SetCameraHeight(p, 0.0);
     UwPose_Set(p, "none");
     Uw_Rate(p, 1.0);
-    string s = "a,b,f,t,n,u,za,zb,la,lb,ra,rb,gt,gn,l,lt,r,rt,c,cz,cat,d,vz,vx,vy,x,y,h,m,top,low,want,at,face,poset,sidet,";
+    string s = "a,b,f,t,n,u,za,zb,la,lb,ra,rb,gt,gn,l,lt,r,rt,c,cz,cat,d,vz,vx,vy,x,y,h,m,top,low,want,at,face,poset,sidet,sink,tall,";
     while (s != "")
     {
         int k = FindSubString(s, ",");
@@ -292,6 +295,7 @@ float Uw_Dead(object p, float dt, float t)
 /// Moves p on by dt: its depth, its lean and its camera.
 void Uw_Frame(object p, float dt, float t)
 {
+    float fLag = GetLocalInt(p, "uw_keys") & 3 ? UW_LAG : UW_LAG_CLICK;
     float d = Uw_F(p, "d"), vz = Uw_F(p, "vz"), fWant = Uw_F(p, "want"), fTop = Uw_F(p, "top"), fLow = Uw_F(p, "low");
     vz += (fWant - vz) * dt / (UW_WEIGHT + dt);
     float fUp = (fTop - d) / UW_BRAKE, fDown = (fLow - d) / UW_BRAKE;
@@ -319,7 +323,7 @@ void Uw_Frame(object p, float dt, float t)
     // NWNX, which sends a line's rest, they are kept while true, and at a steady speed they are long.
     vector vWay = Vector(Uw_F(p, "vx"), Uw_F(p, "vy"));
     // A lean turns the body about its feet: its middle is put back.
-    float z = Uw_Lift(p, d, vWay * UW_LAG) + UW_BELLY * (1.0 - cos(l)), n = Uw_F(p, "gn"), k = n > 0.0 ? Uw_Mid((t - Uw_F(p, "gt")) / n, 0.0, 1.0) : 1.0;
+    float z = Uw_Lift(p, d, vWay * fLag) + UW_BELLY * (1.0 - cos(l)), n = Uw_F(p, "gn"), k = n > 0.0 ? Uw_Mid((t - Uw_F(p, "gt")) / n, 0.0, 1.0) : 1.0;
     float fz = Uw_F(p, "za") + (Uw_F(p, "zb") - Uw_F(p, "za")) * k, fl = Uw_F(p, "la") + (Uw_F(p, "lb") - Uw_F(p, "la")) * k;
     float fr = Uw_F(p, "ra") + (Uw_F(p, "rb") - Uw_F(p, "ra")) * k;
     int bMoves = vz != 0.0 || fabs(vWay.x) + fabs(vWay.y) > 0.1 || fabs(lt - l) + fabs(rt - r) > 1.0;
@@ -341,7 +345,7 @@ void Uw_Frame(object p, float dt, float t)
             fEnd = fEnd < f ? f : fEnd;
         }
         l += (lt - l) * k;
-        z = Uw_Lift(p, fEnd, vWay * (UW_LAG + n)) + UW_BELLY * (1.0 - cos(l));
+        z = Uw_Lift(p, fEnd, vWay * (fLag + n)) + UW_BELLY * (1.0 - cos(l));
         r += (rt - r) * k;
         Uw_S(p, "za", fz);
         Uw_S(p, "zb", z);
@@ -359,7 +363,7 @@ void Uw_Frame(object p, float dt, float t)
 
     else if (n > 0.0 && k >= 1.0 && !bMoves)
         Uw_Settle(p, fz, fl, fr);
-    Uw_Camera(p, d, vWay * UW_LAG, dt, t);
+    Uw_Camera(p, d, vWay * fLag, dt, t);
 }
 
 void Uw_Pose(object p, string s, float t)
@@ -392,6 +396,10 @@ void Uw_Think(object p, float dt, float t)
     Uw_S(p, "vx", x);
     Uw_S(p, "vy", y);
     int nKeys = Uw_Keys(p, x, y, h, t);
+    // How much deeper than a small one they lie at the surface: as far as the bed has room, and not all at once.
+    float fSink = Uw_F(p, "sink");
+    fSink += Uw_Mid(Uw_Mid(Uw_Z(p) - UW_NECK + 0.15 - Uw_Bed(oArea, v.x, v.y), 0.0, Uw_F(p, "tall")) - fSink, -0.05, 0.05);
+    Uw_S(p, "sink", fSink);
     h = (h + Uw_F(p, "h")) / 2.0;
     Uw_S(p, "h", h);
     Uw_S(p, "f", Uw_Lift(p, Uw_F(p, "d"), Vector())); // for uw_i_sea
@@ -560,6 +568,7 @@ void Uw_Tick(int i, float t, int nClock)
         Uw_S(p, "face", GetFacing(p));
         Uw_S(p, "h0", StringToFloat(Get2DAString("appearance", "HEIGHT", GetAppearanceType(p))));
         Uw_S(p, "at", t - UW_TICK);
+        Uw_S(p, "tall", Uw_Mid((StringToFloat(Get2DAString("appearance", "WALKDIST", GetAppearanceType(p))) - 1.06) * 0.55, 0.0, 0.35));
         Uw_Body(p, TRUE);
         // Free to look up from below and down from above. New limits reset the client's height a frame later: only here.
         SetCameraLimits(p, 1.0, 89.0);

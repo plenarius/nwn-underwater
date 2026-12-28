@@ -7,6 +7,7 @@
 | `inc_uw_water` | ours: colour lost with distance, the net of light on the bed, the look from above |
 | `inc_uw_screen` | ours: open water, the surface from below, shafts of light, specks, the waterline, water running down the glass |
 | `inc_transform`, `inc_fog`, `fst`, `fsparticle`, `fsfbpostpr` | the game's, version 8193.37, with a few lines that call ours |
+| `fswater` | the game's, with one line added: without it, scraps of bare ground show in shiny water along the picture's edges |
 
 Outside a diving area they cost one comparison, and the picture is the game's.
 

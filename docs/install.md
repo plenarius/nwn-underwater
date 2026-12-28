@@ -27,7 +27,7 @@ something of yours. Our rows are:
 |---|---|---|
 | phenotype | 45, 87 | the swim body, and the one for large characters |
 | surfacemat | 24 | water to swim in |
-| visualeffects | 9960 to 9968 | splashes, bubbles, blood, silt |
+| visualeffects | 9960 to 9969 | splashes, bubbles, blood, silt |
 | placeables | 16500 to 16520 | fish, kelp, rocks, a clam, the wreck |
 | appearance | 16500, 16501 | the great white and the tiger shark. If you use neither, leave our `appearance.2da` out |
 
@@ -35,7 +35,7 @@ To move the effects or the placeables: change the numbers in `2da/*.txt` and in 
 again and run `rows.py` again. The phenotypes cannot be moved easily: the number is in the names of 24 models.
 
 The hak also has six shaders of the game's in it, changed. If one of your haks has any of `fsfbpostpr`, `fsparticle`, `fst`,
-`inc_fog` or `inc_transform`, see [shaders.md](shaders.md).
+`fswater`, `inc_fog` or `inc_transform`, see [shaders.md](shaders.md).
 
 ## 2. The script
 

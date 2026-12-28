@@ -15,6 +15,7 @@ const int UW_FX_BURST = 5;
 const int UW_FX_BLOOD = 6;
 const int UW_FX_SILT = 7;
 const int UW_FX_DRIP = 8;
+const int UW_FX_WAKE = 9;
 
 const float UW_FX_UNDER = -0.35; // from here the head is under
 const float UW_FX_FAST = 3.4;    // m/s that leave a trail
@@ -208,6 +209,8 @@ void UwFx_Tick(object p, float fDepth, float fRise, int nTick)
     if (GetIsObjectValid(o))
         UwFx_Hurt(o);
 
+    if (!bUnder && nTick % (fSpeed > 1.0 ? 4 : 14) == 0)
+        UwFx_At(oArea, v.x, v.y, Uw_Z(p), UW_FX_WAKE);
     if (bUnder)
     {
         int nPlunge = UwFx_I(p, "plunge");
