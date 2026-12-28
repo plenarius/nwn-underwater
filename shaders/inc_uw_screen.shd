@@ -1,0 +1,183 @@
+//=============================================================================
+//
+// inc_uw_screen.shd: the last pass over the picture, while a player is in a
+// diving area: open water, the surface from below, shafts of light, specks,
+// and the waterline across the glass when the camera is half under.
+//
+//=============================================================================
+#ifndef INC_UW_SCREEN
+#define INC_UW_SCREEN
+#include "inc_uw_water"
+
+// Integer hashes, so every card draws the same.
+highp uint UwHashU(highp uint x)
+{
+	x = x * 747796405u + 2891336453u;
+	x = ((x >> ((x >> 28u) + 4u)) ^ x) * 277803737u;
+	return (x >> 22u) ^ x;
+}
+highp float UwHash(highp ivec2 p)
+{
+	return float(UwHashU(uint(p.x) + UwHashU(uint(p.y))) >> 8u) / 16777216.0;
+}
+// The view ray through a screen point, scaled so that camera + ray * depth is the world position.
+highp vec3 UwRay(highp vec2 uv)
+{
+	highp vec2 n = uv * 2.0 - 1.0;
+	return m_vp_inv[0].xyz * n.x + m_vp_inv[1].xyz * n.y + normalize(cross(m_vp_inv[1].xyz, m_vp_inv[0].xyz));
+}
+// The stock pass's own colour steps, for a colour that open water has already been put into: so ground and water meet unseen.
+vec4 UwGrade(vec4 col)
+{
+#if (POSTPROCESSING_TYPES_ENABLED & POSTPROCESSING_DYNAMIC_CONTRAST)
+	FS_PostProcess_DynamicContrast(col);
+#endif
+#if (POSTPROCESSING_TYPES_ENABLED & POSTPROCESSING_VIBRANCE)
+	FS_PostProcess_Vibrance(col);
+#endif
+#if (POSTPROCESSING_TYPES_ENABLED & POSTPROCESSING_GAMMA)
+	FS_PostProcess_Gamma(col);
+#endif
+	ApplyColorTonemap(col.rgb);
+	return col;
+}
+// Water running down the glass after a dive. UW_SLOT.z = metres deep the dive went * 10, plus the speed coming up / 10;
+// w = seconds since the diver reached the surface. The glass came out when the diver was as deep as it is high now.
+highp vec2 UwWetGlass(highp vec2 uv, highp float high, out float film)
+{
+	film = 0.0;
+	highp float deep = floor(UW_SLOT.z) * 0.1, speed = max(fract(UW_SLOT.z) * 10.0, 0.3);
+	if (high > deep) return vec2(0.0);    // it never was under
+	highp float age = high / speed + UW_SLOT.w;
+	if (age > 2.4) return vec2(0.0);
+	highp float t = UwSeaTime();
+	// The first moment: a sheet that slides off, thinning from the top.
+	film = smoothstep(0.55, 0.0, age - (1.0 - uv.y) * 0.35);
+	highp vec2 off = film * 0.012 * vec2(sin(uv.y * 23.0 + t * 9.0 + 4.0 * sin(uv.x * 9.0)), sin(uv.x * 31.0 + uv.y * 11.0 + t * 13.0));
+	// Then runnels: in each strip one drop on its way down, its trail over it, thinner and fewer as time goes.
+	float left = 1.0 - smoothstep(0.7, 2.4, age);
+	for (int k = 0; k < 2; k++)
+	{
+		highp float n = k == 0 ? 17.0 : 31.0;
+		highp float x = uv.x * n + 0.35 * sin(uv.y * (7.0 + 3.0 * float(k)) + float(k) * 2.0);
+		highp float i = floor(x), h = UwHash(ivec2(int(i), 71 + k)), g = UwHash(ivec2(int(i), 93 + k));
+		if (g > 0.30 + 0.55 * left) continue;
+		highp float drop = 1.15 - (age * (0.45 + 0.55 * h) + 0.30 * g + 0.02 * sin(age * 9.0 + h * 40.0));
+		float d = (fract(x) - 0.5) / (0.16 + 0.14 * h), up = uv.y - drop;
+		float trail = smoothstep(0.0, 0.012, up) * exp(-up * (3.0 + 4.0 * h)) * 0.55;
+		float head = smoothstep(1.0, 0.0, length(vec2(d, up * 34.0)));
+		float side = 1.0 - smoothstep(0.35, 1.0, abs(d));
+		off += vec2(-d * side * (trail + head), head * 0.8) * 0.011 * left;
+	}
+	return off;
+}
+vec4 UwScreen(highp vec2 uv)
+{
+	highp float t = UwSeaTime();
+	// The sway: a few pixels, slow, nothing at the picture's edge.
+	highp vec2 rim = smoothstep(vec2(0.0), vec2(0.08), uv) * smoothstep(vec2(0.0), vec2(0.08), 1.0 - uv);
+	highp vec2 c = uv + vec2(sin(t * 0.9 + uv.y * 9.0), cos(t * 0.7 + uv.x * 7.0)) * vec2(0.0011, 0.0015) * rim.x * rim.y;
+	highp vec3 glass = normalize(UwRay(uv));
+	highp float under = UwSeaGlass(glass);
+	if (under <= 0.0)
+	{
+		vUwTC = uv;
+		float film = 0.0;
+		if (UW_SLOT.z > 0.0)
+			vUwTC = clamp(uv + UwWetGlass(uv, -under, film), 0.001, 0.999);
+		// The water climbs the glass a little: over its edge the picture bends down into it, with a thin dark line.
+		float rim = smoothstep(-0.022, 0.0, under);
+		vUwTC.y = max(vUwTC.y - 0.030 * rim * rim, 0.001);
+		vec4 dry = FS_PostProcess();
+		dry.rgb = mix(dry.rgb, vec3(0.62, 0.80, 0.82), 0.10 * film);
+		dry.rgb *= 1.0 - 0.35 * rim * rim;
+		return dry;
+	}
+	vUwTC = c;
+	vec4 col = texture2D(texFBColor, c);
+	highp float inv = GetDepthInverse(c);
+	bool sky = inv < 1.003 / farClip;
+	highp vec3 ray = UwRay(c);
+	vec3 dir = normalize(ray);
+	float stretch = length(ray);
+	float dist = sky ? 60.0 : min(stretch / inv, 60.0);
+	vec3 sea = UwSea(dir);
+	// The glass half in: between the eye and the glass the game still paints the surface over what is below.
+	if (dir.z < 0.0 && cameraPosition.z > uwSurface)
+		col.rgb = mix(col.rgb, sea, 0.7);
+	if (!sky)
+		col.rgb = mix(col.rgb, sea, smoothstep(16.0, 48.0, stretch / inv));   // the area's far edge melts away
+	highp vec2 o = vPixelSize;
+	vec3 near = sky ? col.rgb - sea : vec3(0.0);    // bubbles, blood and light in front of the open water
+	// Along the outline of far things the game leaves a pixel of its pale background: thin white lines. Water there.
+	if (sky && max(max(GetDepthInverse(c + vec2(o.x, 0.0)), GetDepthInverse(c - vec2(o.x, 0.0))), max(GetDepthInverse(c + vec2(0.0, o.y)), GetDepthInverse(c - vec2(0.0, o.y)))) >= 1.003 / farClip)
+	{
+		near = vec3(0.0);
+		col.rgb = sea;
+	}
+	highp float up = (uwSurface - cameraPosition.z) / max(dir.z, 0.0001);
+	if (dir.z > 0.0 && up > 0.0 && up < dist + 0.4)
+	{
+		// The surface from below: a bright window overhead, a dark mirror further out, both broken by the swell.
+		highp vec2 q = cameraPosition.xy + dir.xy * up;
+		highp vec2 w = q + 0.7 * sin(q.yx * 0.6 + t * vec2(0.5, -0.4));
+		vec2 n = vec2(sin(w.x * 1.7 + t * 1.3) + 0.6 * sin(w.x * 3.1 - w.y * 2.3 - t * 1.9) + 0.3 * sin(w.y * 7.3 + w.x * 3.0 + t * 2.7),
+		              sin(w.y * 1.5 - t * 1.1) + 0.6 * sin(w.y * 3.3 + w.x * 1.9 + t * 1.7) + 0.3 * sin(w.x * 6.7 - w.y * 2.0 - t * 2.4));
+		n *= 0.11 / (1.0 + 0.03 * up);
+		float window = smoothstep(0.52, 0.80, dir.z + n.x + n.y);
+		vec3 day = mix(min(texture2D(texFBColor, clamp(c + n * 0.10, 0.002, 0.998)).rgb, vec3(1.0)), vec3(0.62, 0.88, 0.90), sky ? 0.80 : 0.55);
+		vec3 mirror = UwSea(normalize(vec3(dir.xy + n, -dir.z))) * 1.15 + vec3(0.10, 0.24, 0.24) * smoothstep(0.08, 0.26, n.x + n.y);
+		dist = up;
+		col.rgb = max(mix(sea, mix(mirror, day, window), UwSeaLeft(up)) + near, vec3(0.0));
+	}
+	col = UwGrade(col);
+
+	// Shafts: the light's own pattern on the surface, followed down through the water.
+	float reach = min(dist, 34.0), beam = 0.0;
+	// No jitter: the pattern is wide enough for its steps not to show, and dots did.
+	const float jitter = 0.5;
+	const int steps = 6;
+	for (int i = 0; i < steps; i++)
+	{
+		highp float at = reach * (float(i) + jitter) / float(steps);
+		highp vec3 p = cameraPosition + dir * at;
+		highp vec2 q = p.xy - UW_LIGHT.xy * p.z;
+		// Crossing swells, bent by each other: cheaper than noise, and as uneven.
+		highp vec2 w = q + 1.3 * sin(q.yx * 0.43 + t * vec2(0.17, -0.13));
+		float n = sin(w.x * 0.83 + t * 0.21) * sin(w.y * 0.71 - t * 0.15) + 0.45 * sin(w.x * 2.3 - w.y * 1.7 + t * 0.32);
+		beam += smoothstep(0.30, 1.15, n) * (1.0 - at * 0.022) * clamp(1.15 + (p.z - uwSurface) * 0.06, 0.25, 1.15);
+	}
+	beam *= reach / 14.0 / float(steps);
+	float toward = 0.55 + 0.9 * pow(max(dot(dir, normalize(UW_LIGHT)), 0.0), 2.0);
+	vec3 ray0 = vec3(0.26, 0.62, 0.62);
+	ray0 *= 1.25 * UwSeaDay(cameraPosition.z);
+	col.rgb += ray0 * beam * toward;
+
+	// Specks drifting in the water, in shells round the eye.
+	float speck = 0.0;
+	for (int i = 0; i < 4; i++)
+	{
+		highp float at = 1.7 * float(1 << i) * 0.8;
+		if (at > dist) break;
+		highp float size = 0.30 + 0.12 * float(i);
+		highp vec3 g = (cameraPosition + dir * at + vec3(sin(t * 0.21 + float(i)) * 0.5, t * 0.05, t * 0.035)) / size;
+		highp ivec3 k = ivec3(floor(g));
+		// One hash, cut up, is a speck's place, size and brightness.
+		highp uint h = UwHashU(uint(k.x) + UwHashU(uint(k.y) + UwHashU(uint(k.z + i * 31))));
+		if ((h & 3u) != 0u) continue;
+		highp vec3 o = vec3(float((h >> 2u) & 255u), float((h >> 10u) & 255u), float((h >> 18u) & 255u)) / 425.0 + 0.2;
+		float b = float(h >> 26u) / 63.0;
+		float r = 0.010 + 0.014 * b;
+		speck += smoothstep(r, r * 0.25, length((g - vec3(k) - o) * size)) * (0.35 + 0.65 * b) * (1.0 - at * 0.06);
+	}
+	vec3 mote = vec3(0.42, 0.62, 0.56) * 0.55;
+	mote *= UwSeaDay(cameraPosition.z);
+	col.rgb += mote * speck;
+
+	highp vec2 v = uv * 2.0 - 1.0;
+	col.rgb *= 1.0 - 0.16 * smoothstep(0.5, 2.0, dot(v, v));
+	col.rgb = mix(col.rgb, vec3(0.62, 0.85, 0.86), 0.50 * smoothstep(0.016, 0.0, under) + 0.12 * smoothstep(0.07, 0.0, under));    // the water's edge on the glass
+	return vec4(min(col.rgb, vec3(1.0)), col.a);
+}
+
+#endif

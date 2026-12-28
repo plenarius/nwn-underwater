@@ -1,0 +1,21 @@
+// The game's last pass, with the water's (inc_uw_screen). Out of a diving area it is the game's own picture.
+#define SHADER_TYPE 2
+
+#define POSTPROCESSING 1
+#define LIGHTING 1
+#define FOG 1
+#include "inc_common"
+
+// The game's effects read the pixel's place from this, so the water can ask for another place's finished colour.
+highp vec2 vUwTC;
+#define vVertexTexCoords vUwTC
+#include "inc_postpr"
+#undef vVertexTexCoords
+
+#include "inc_uw_screen"
+
+void main()
+{
+	vUwTC = vVertexTexCoords;
+	gl_FragColor = uwOn ? UwScreen(vVertexTexCoords) : FS_PostProcess();
+}

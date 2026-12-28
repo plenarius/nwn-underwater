@@ -1,0 +1,242 @@
+//=============================================================================
+//
+// inc_uw_water.shd: what water does to the land, the creatures and the light.
+//
+// - Water takes the colour out of things with distance, reds first, and puts
+//   its own in: a function of the ray alone, so land and open water end alike.
+// - Light from the surface ripples over all that faces up.
+// - Seen from above, what is under the surface fades into the water.
+// The open water, the shafts of light, the specks and the waterline on the
+// glass belong to the screen pass (inc_uw_screen).
+//
+// Off, all of it costs one comparison, and the picture is the game's own.
+//
+//=============================================================================
+#ifndef INC_UW_WATER
+#define INC_UW_WATER
+
+#include "inc_uniforms"
+#include "inc_scriptable"
+
+// The one shader slot in use, set for each player by SetShaderUniformVec. To use another, change this number, and
+// UW_SHADER_SLOT in uw_c_config.nss.
+//   x = the surface's height   y = 1: on
+//   z, w = water running down the glass after a dive (uw_i_fx.nss, UwWetGlass)
+#define UW_SLOT UW_SLOT
+
+#define uwOn (UW_SLOT.y > 0.5)
+#define uwSurface (UW_SLOT.x)
+
+const vec3 UW_LOSS = vec3(0.085, 0.026, 0.020);   // lost per metre, close by
+const vec3 UW_LIGHT = vec3(0.30, 0.10, 1.0);      // toward the light
+
+const vec3 UW_DAY = vec3(0.200, 0.058, 0.034);    // daylight lost per metre down
+
+float UwLuma(vec3 c)
+{
+    return dot(c, vec3(0.2126, 0.7152, 0.0722));
+}
+highp float UwSeaTime()
+{
+    return float(worldtimerTimeOfDay - (worldtimerTimeOfDay / 600000) * 600000) * 0.001;
+}
+// The daylight that gets down to height z: 1 at the surface, blue the longest.
+vec3 UwSeaDay(highp float z)
+{
+    return exp(-UW_DAY * max(uwSurface - z, 0.0));
+}
+// How far under the surface the picture's glass is along dir, metres (less than 0: over it). The line laps.
+highp float UwSeaGlass(highp vec3 dir)
+{
+    highp float t = UwSeaTime();
+    return uwSurface + 0.006 * sin(dir.x * 9.0 + dir.y * 7.0 + t * 2.3) + 0.003 * sin(dir.x * 21.0 - dir.y * 17.0 - t * 3.1)
+         - (cameraPosition.z + 0.45 * dir.z);
+}
+bool UwSeaWet(highp vec3 dir)
+{
+    highp float over = cameraPosition.z - uwSurface;
+    if (over < -0.5) return true;
+    return over < 0.5 && UwSeaGlass(dir) > 0.0;
+}
+// What is left of a colour after dist metres: clear where people play, nothing at the area's edge.
+vec3 UwSeaLeft(float dist)
+{
+    return exp(-UW_LOSS * dist * (1.0 + 0.028 * dist));
+}
+// Open water, seen along dir (gamma space).
+vec3 UwSea(vec3 dir)
+{
+    vec3 c = mix(vec3(0.016, 0.095, 0.120), vec3(0.025, 0.190, 0.225), smoothstep(-0.45, 0.10, dir.z));
+    c = mix(c, vec3(0.13, 0.46, 0.47), smoothstep(0.05, 0.85, dir.z));
+    float sun = max(dot(dir, normalize(UW_LIGHT)), 0.0);
+    c += vec3(0.10, 0.16, 0.13) * pow(sun, 6.0);
+    // Deeper, less light has come down to the water one looks through; most of what is seen lies a little further along.
+    c *= 1.55 * UwSeaDay(cameraPosition.z + 2.5 * dir.z);
+    return c;
+}
+// The net of light a moving surface throws: 0 dark, about 1 on its lines. No textures.
+// Six waves bend the light: go back along the bent ray to where it came through the surface, then see how tightly the
+// waves there squeeze it (the determinant of the ray map; 1 is flat water, 0 a focus).
+const highp vec3 UW_KA_X = vec3(1.9, -0.9, 1.5), UW_KA_Y = vec3(0.7, 2.1, -2.3), UW_KA_T = vec3(1.1, -1.3, 1.5);
+const highp vec3 UW_KB_X = vec3(-2.9, 0.5, 3.2), UW_KB_Y = vec3(-1.2, 3.3, 1.9), UW_KB_T = vec3(1.7, -1.9, 2.2);
+float UwFocus(highp vec2 p, highp float t)
+{
+    highp vec3 a = cos(UW_KA_X * p.x + UW_KA_Y * p.y + UW_KA_T * t), b = cos(UW_KB_X * p.x + UW_KB_Y * p.y + UW_KB_T * t);
+    p -= 0.7 * vec2(dot(a, vec3(0.4634, -0.1724, 0.1989)) + dot(b, vec3(-0.2944, 0.04488, 0.231)),
+                    dot(a, vec3(0.1707, 0.4023, -0.305)) + dot(b, vec3(-0.1218, 0.2962, 0.1372)));
+    a = sin(UW_KA_X * p.x + UW_KA_Y * p.y + UW_KA_T * t);
+    b = sin(UW_KB_X * p.x + UW_KB_Y * p.y + UW_KB_T * t);
+    float xx = dot(a, vec3(0.8805, 0.1552, 0.2984)) + dot(b, vec3(0.8538, 0.02244, 0.7394));
+    float yy = dot(a, vec3(0.1195, 0.8448, 0.7016)) + dot(b, vec3(0.1462, 0.9776, 0.2606));
+    float xy = dot(a, vec3(0.3244, -0.3621, -0.4576)) + dot(b, vec3(0.3533, 0.1481, 0.439));
+    float squeeze = (1.0 - 0.36 * xx) * (1.0 - 0.36 * yy) - 0.1296 * xy * xy;
+    float f = 0.25 / (max(squeeze, 0.0) + 0.25);
+    return f * f;
+}
+float UwCaustic(highp vec2 p, highp float t)
+{
+    // A second net, turned and slower, so no square pattern shows.
+    return min(1.2 * UwFocus(p, t) + 0.95 * UwFocus(vec2(0.8 * p.x + 0.62 * p.y + 3.0, 0.8 * p.y - 0.62 * p.x), 0.8 * t + 9.0), 1.4);
+}
+
+#if LIGHTING == 1 && POSITION_VIEW == 1 && POSTPROCESSING != 1
+// Creatures, not tiles: nothing the game tells a shader sets them apart but that tiles stand on the 5 m grid.
+bool UwSeaMoves()
+{
+    if (distance(bboxMin, bboxMax) > 9.0) return false;    // a rock or a ship set down anywhere
+    highp vec2 g = abs(fract((m_view_inv * (m_mv * vec4(0.0, 0.0, 0.0, 1.0))).xy * 0.2 + 0.5) - 0.5);
+    return max(g.x, g.y) > 0.004;
+}
+#endif
+#if SHADER_TYPE == 1 && LIGHTING == 1
+// The game's water is painted over all that moves below it. Seen from over the water, a creature's depth is moved up to
+// just over the surface (deeper parts behind shallower ones), and it wavers a little.
+void UwLift(inout highp vec4 at, highp vec3 view)
+{
+    highp vec3 p = (m_view_inv * vec4(view, 1.0)).xyz;
+    highp float deep = uwSurface - p.z, over = cameraPosition.z - uwSurface;
+    if (deep <= 0.0 || over <= 0.0) return;
+    highp float s = over / (over + deep) * (1.0 - 0.04 * smoothstep(0.0, 0.3, deep) * (1.0 - 0.5 * min(deep / 12.0, 1.0)));
+    s = max(s, 1.3 * nearClip / max(-view.z, 0.01));
+    highp vec4 q = m_proj * vec4(view * s, 1.0);
+    at.z = q.z / q.w * at.w;
+    highp float t = UwSeaTime();
+    at.xy += vec2(sin(p.y * 5.0 + t * 2.1), sin(p.x * 4.3 - t * 1.7)) * 0.022 * min(deep * 0.7, 1.0);
+}
+#endif
+
+#if SHADER_TYPE == 2 && LIGHTING == 1 && POSTPROCESSING != 1
+// How much of this surface's light is not the sky's: torches, spells, its own glow.
+float UwLampShare()
+{
+#if FRAGMENT_LIGHTING == 1 && VERTEX_NORMAL == 1
+    vec3 all = AmbientLight + DiffuseLight + materialFrontEmissive.rgb;
+    vec3 sky = materialFrontAmbient.rgb * lightAreaAmbient
+             + materialFrontDiffuse.rgb * lightAreaDiffuse * max(dot(vFragmentNormal * inversesqrt(max(dot(vFragmentNormal, vFragmentNormal), 1e-6)), lightAreaDiffuseDirection), 0.0);
+    // The margin keeps shader rounding and bump maps from reading as a lamp.
+    return smoothstep(0.08, 0.60, 1.0 - UwLuma(sky) / max(UwLuma(all), 0.001));
+#else
+    return 0.0;
+#endif
+}
+// Leaves' soft edges, with water behind them: the game would blend in the bed without its water, or the bare background.
+void UwSeaEdge(inout vec3 c, vec3 behind)
+{
+#if NO_DISCARD != 1
+    if (ALPHA_DISCARD_VALUE >= 0.0 && materialFrontDiffuse.a > 0.99)
+    {
+        c = mix(behind, c, clamp(FragmentColor.a, 0.0, 1.0));
+        FragmentColor.a = 1.0;
+    }
+#endif
+}
+// A creature under the surface, seen from over it (UwLift): the water closes over it as it goes down.
+void UwSeaAbove(inout vec3 c, highp vec3 p, vec3 dir)
+{
+    float deep = uwSurface - p.z;
+    if (deep <= 0.0 || !UwSeaMoves()) return;
+    float down = max(-dir.z, 0.05), glare = 1.0 - down;
+    glare *= glare;
+    float clear = exp(-0.22 * (deep + min(deep / down, 12.0)) * 0.5) * (1.0 - 0.75 * glare * glare);
+    vec3 murk = vec3(0.17, 0.33, 0.36) * min(UwLuma(lightAreaAmbient + lightAreaDiffuse), 1.0);
+    c = mix(murk, c * vec3(0.80, 0.97, 1.0), mix(1.0, clear, smoothstep(0.0, 0.25, deep)));
+#if NO_DISCARD != 1
+    // Leaves' soft edges: shiny water comes after them, so they would blend with the dry bed and keep the water out.
+    if (materialFrontDiffuse.a > 0.99)
+    {
+        if (FragmentColor.a < 0.8) discard;
+        FragmentColor.a = 1.0;
+    }
+#endif
+}
+void UwLand(inout vec3 c, inout float fogAmount)
+{
+#ifndef WATER_TRANSPARENCY_FACTOR   // the surface itself is the game's
+    highp vec3 p = (m_view_inv * vec4(vPosView, 1.0)).xyz;
+    vec3 dir = normalize(p - cameraPosition);
+    if (!(dot(c, c) >= 0.0))
+        c = vec3(0.05, 0.10, 0.10);    // a model without a normal there: not a number, drawn white
+    if (!UwSeaWet(dir))
+    {
+        UwSeaAbove(c, p, dir);
+        if (p.z < uwSurface && UwSeaMoves())
+            fogAmount *= mix(1.0, 0.2, smoothstep(0.0, 0.5, uwSurface - p.z));    // the haze lies on the water, not under it
+        return;
+    }
+    float dist = length(vPosView);
+    vec3 day = UwSeaDay(p.z);
+    float lamp = UwLampShare(), near = 32.0;    // the water hides the rest
+    #if VERTEX_NORMAL == 1
+        vec3 n = mat3(m_view_inv) * vFragmentNormal;
+        n *= inversesqrt(max(dot(n, n), 1e-6));
+        float net = 0.0, face = smoothstep(-0.15, 0.75, dot(n, normalize(UW_LIGHT)));
+        if (dist < near && face > 0.0)
+        {
+            highp vec2 q = p.xy - UW_LIGHT.xy * p.z;
+            highp float t = UwSeaTime();
+            // Clouds of brighter and darker water drift over.
+            float cloud = 0.9 + 0.45 * sin(q.x * 0.21 + t * 0.13 + 1.7 * sin(q.y * 0.17 - t * 0.09));
+            net = UwCaustic(q * 0.62, t * 0.5) * cloud * face * (1.0 - smoothstep(near * 0.4, near, dist));
+        }
+        // Strongest just under the surface, never quite gone. Lamplight has no net and loses nothing on its way down.
+        net *= 1.0 + 0.35 * day.r;
+        c *= mix((1.05 + 2.3 * net * vec3(0.92, 1.0, 0.94)) * day, vec3(1.15), lamp);
+        c += vec3(0.045, 0.105, 0.105) * net * day;
+    #else
+        c *= mix(day, vec3(1.0), lamp);
+    #endif
+    vec3 left = UwSeaLeft(dist);
+    vec3 sea = UwSea(dir);
+    #if VERTEX_NORMAL == 1
+    // The water around lights a body from every side: without it, one near the bed is a black shape.
+    if (UwSeaMoves())
+    {
+        float rim = 1.0 - abs(dot(n, dir));
+        c += (c * 0.45 + sea * (0.10 + 0.10 * n.z + 0.40 * rim * rim * rim)) * (1.0 - lamp);
+    }
+    #endif
+    c = c * left + sea * (1.0 - left);
+    UwSeaEdge(c, sea);
+    fogAmount = 0.0;
+#endif
+}
+#endif
+#if SHADER_TYPE == 2 && defined WATER_TRANSPARENCY_FACTOR && !defined MOBILE
+// Shiny water takes its depth from the picture behind it. What UwLift moved lies 2 to 4 % nearer than the surface: in the
+// gaps of a plant, and in the pixels its edge shares with the bed, the bed would show as if it lay dry.
+bool UwLifted(highp float d)
+{
+    return abs(d / vPosView.z + 0.96) < 0.025;
+}
+highp float UwSeaBed(highp float d, highp vec2 at)
+{
+    if (!uwOn || d > 5.0 - vPosView.z) return d;
+    highp vec2 e = 1.5 * vec2(invScreenWidth, invScreenHeight);
+    if (UwLifted(d) || UwLifted(GetDepth(at + e)) || UwLifted(GetDepth(at - e))
+        || UwLifted(GetDepth(at + vec2(e.x, -e.y))) || UwLifted(GetDepth(at + vec2(-e.x, e.y))))
+        return 8.0 - vPosView.z;
+    return d;
+}
+#define GetDepth(at) UwSeaBed(GetDepth(at), at)
+#endif
+#endif

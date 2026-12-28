@@ -1,0 +1,39 @@
+//=============================================================================
+//
+// fst.shd
+//
+//=============================================================================
+
+#define SHADER_TYPE 2
+
+#define LIGHTING 0
+#define FOG 0
+#define KEYHOLING 0
+
+#define NORMAL_MAP 0
+#define SPECULAR_MAP 0
+#define ROUGHNESS_MAP 0
+#define HEIGHT_MAP 0
+#define SELF_ILLUMINATION_MAP 0
+#define ENVIRONMENT_MAP 0
+
+#include "inc_standard"
+#include "inc_uw_water" // underwater
+
+uniform lowp vec4 globalColor;
+
+void main ()
+{
+    FragmentColor = globalColor;
+	SetupStandardShaderInputs();
+    ApplyStandardShader();
+    // underwater: the haze below the horizon is open water while the glass is under it (windows are drawn without perspective)
+    if (uwOn && m_proj[3][3] < 0.5)
+    {
+        highp vec2 n = gl_FragCoord.xy * vPixelSize * 2.0 - 1.0;
+        vec3 d = normalize(m_vp_inv[0].xyz * n.x + m_vp_inv[1].xyz * n.y + normalize(cross(m_vp_inv[1].xyz, m_vp_inv[0].xyz)));
+        if (UwSeaWet(d))
+            FragmentColor.rgb = UwSea(d);
+    }
+    gl_FragColor = FragmentColor;
+}

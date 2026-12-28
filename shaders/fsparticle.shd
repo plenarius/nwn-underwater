@@ -1,0 +1,95 @@
+//=============================================================================
+//
+// fsparticle.shd
+//
+//=============================================================================
+
+#define SHADER_TYPE 2
+
+#define LIGHTING 0
+#define FOG 1
+#define KEYHOLING 0
+
+#define NORMAL_MAP 0
+#define SPECULAR_MAP 0
+#define ROUGHNESS_MAP 0
+#define HEIGHT_MAP 0
+#define SELF_ILLUMINATION_MAP 0
+#define ENVIRONMENT_MAP 0
+
+#define VERTEX_COLOR 1
+#define POSITION_VIEW 1
+#include "inc_framebuffer"
+#include "inc_tonemap"
+#include "inc_standard"
+
+
+#define BLEND_MODE_NORMAL 0
+#define BLEND_MODE_ADDITIVE 1
+#define BLEND_MODE_PUNCHTHROUGH 2
+
+#if SHADER_QUALITY_MODE > 0
+uniform int blendMode;
+	#ifndef MOBILE
+		uniform float particleSoftness;
+	#endif
+#endif
+void main ()
+{
+    FragmentColor = VertexColor * texture2D(texUnit0,vVertexTexCoords.xy); 
+	
+	AlphaDiscard(FragmentColor.a);
+
+	// underwater: nothing floats on a surface that isn't there, and the water tints the rest.
+	highp vec3 vSeaAt = (m_view_inv * vec4(vPosView, 1.0)).xyz;
+	if (uwOn && UwSeaWet(normalize(vSeaAt - cameraPosition)))
+	{
+		// The rings of someone wading lie flat, turned neither to the camera nor upright. (discard is a no-op in this shader.)
+		highp vec3 vFlat = normalize(cross(dFdx(vPosView) * 100.0, dFdy(vPosView) * 100.0));
+		if (abs(vFlat.z) < 0.94 && abs(dot(vFlat, normalize((m_view * vec4(0.0, 0.0, 1.0, 0.0)).xyz))) > 0.6)
+			FragmentColor.a = 0.0;
+		vec3 vLeft = UwSeaLeft(length(vPosView));
+		FragmentColor.rgb *= mix(vec3(0.45, 0.85, 0.88), vec3(1.0), vLeft);
+		FragmentColor.a *= 0.35 + 0.65 * vLeft.g;
+	}
+	if (uwOn)
+	{
+		highp float fUnder = uwSurface - vSeaAt.z;
+		// The diving effects' own bubbles and blood are known by their colour (fx/mkfx.py): they end at the surface.
+		if (abs(VertexColor.r - 0.70) + abs(VertexColor.g - 0.82) + abs(VertexColor.b - 0.86) < 0.02 || abs(VertexColor.r - 0.60) + abs(VertexColor.g - 0.07) + abs(VertexColor.b - 0.06) < 0.02)
+			FragmentColor.a *= smoothstep(0.0, 0.07, fUnder);
+		if (fUnder > 0.0)
+		{
+			// Blood hangs in water (uw_blood): the stock drops, pure red, don't fall through it.
+			if (VertexColor.r > 0.2 && VertexColor.g < 0.02 && VertexColor.b < 0.02)
+				FragmentColor.a = 0.0;
+			#if SHADER_QUALITY_MODE > 0
+			// Matter gets the daylight of its depth; what glows is added, and keeps its own.
+			if (blendMode == BLEND_MODE_NORMAL)
+				FragmentColor.rgb *= UwSeaDay(vSeaAt.z);
+			#endif
+		}
+	}
+
+	#if SHADER_QUALITY_MODE > 0
+
+		#ifndef MOBILE
+			if(particleSoftness > 0.0)
+			{
+				FragmentColor.a *= sqr(clamp((GetDepth(gl_FragCoord.xy * vPixelSize) + GetFragmentViewZ()) * particleSoftness, 0.0, 1.0));
+			}
+		#endif
+
+		if(blendMode == BLEND_MODE_ADDITIVE)
+		{
+			FragmentColor.a *= 1.0 - GetFogAlpha(fFogFragCoord);
+		}
+		else
+		{
+			ApplyFog(FragmentColor);
+		}
+	
+	#endif
+
+    gl_FragColor = FragmentColor;
+}
