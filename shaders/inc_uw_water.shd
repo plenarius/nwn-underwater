@@ -167,6 +167,12 @@ void UwSeaAbove(inout vec3 c, highp vec3 p, vec3 dir)
         if (FragmentColor.a < 0.8) discard;
         FragmentColor.a = 1.0;
     }
+    // What comes into sight is faded in by the game over that same dry bed, and would flash white: it comes in at the fade's end, grain by grain.
+    else if (distance(p, cameraPosition) > 20.0)
+    {
+        if (FragmentColor.a < 0.75 + 0.25 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;
+        FragmentColor.a = 1.0;
+    }
 #endif
 }
 void UwLand(inout vec3 c, inout float fogAmount)

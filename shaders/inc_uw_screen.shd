@@ -106,7 +106,11 @@ vec4 UwScreen(highp vec2 uv)
 	if (dir.z < 0.0 && cameraPosition.z > uwSurface)
 		col.rgb = mix(col.rgb, sea, 0.7);
 	if (!sky)
-		col.rgb = mix(col.rgb, sea, smoothstep(16.0, 48.0, stretch / inv));   // the area's far edge melts away
+	{
+		// The area's far edge melts away. Blood and bubbles in front of it have no depth of their own: they are what differs most.
+		vec3 other = abs(col.rgb - sea);
+		col.rgb = mix(col.rgb, sea, smoothstep(16.0, 48.0, stretch / inv) * (1.0 - smoothstep(0.08, 0.22, max(other.r, max(other.g, other.b)))));
+	}
 	highp vec2 o = vPixelSize;
 	vec3 near = sky ? col.rgb - sea : vec3(0.0);    // bubbles, blood and light in front of the open water
 	// Along the outline of far things the game leaves a pixel of its pale background: thin white lines. Water there.
