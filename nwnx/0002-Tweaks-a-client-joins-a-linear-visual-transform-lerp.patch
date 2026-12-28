@@ -1,0 +1,130 @@
+From d639423671f99b3bc8a002982816b5bd0d75095a Mon Sep 17 00:00:00 2001
+From: plenarius <plenarius@users.noreply.github.com>
+Date: Mon, 28 Dec 2026 19:33:08 +0000
+Subject: [PATCH 2/2] Tweaks: a client joins a linear visual transform lerp
+ where it is
+
+---
+ CHANGELOG.md                                  |  2 +
+ NWNXLib/API/FunctionsLinux.hpp                |  2 +
+ Plugins/Tweaks/CMakeLists.txt                 |  1 +
+ .../Tweaks/FixVisualTransformLerpProgress.cpp | 59 +++++++++++++++++++
+ Plugins/Tweaks/README.md                      |  1 +
+ 5 files changed, 65 insertions(+)
+ create mode 100644 Plugins/Tweaks/FixVisualTransformLerpProgress.cpp
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 025918abea..6f3156f4a5 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -37,6 +37,8 @@ https://github.com/nwnxee/unified/compare/build8193.37.13...HEAD
+ - SQL: Added `NWNX_SQL_QUERY_METRICS_ID_AS_FIELD` to send the query ID of `NWNX_SQL_QUERY_METRICS` as a field instead of a tag, so a long running server doesn't hit InfluxDB's `max-values-per-tag` limit.
+ - Optimizations: added `NWNX_OPTIMIZATIONS_GET_OBJECT_BY_TAG` to keep the tag lookup table in a hash map, which makes `GetObjectByTag()` and adding or removing tagged objects faster on modules with many objects.
+ - Item: added `NWNX_ITEM_ARMOR_AC_OVERRIDE` and `NWNX_Item_{Set|Get|Clear}ArmorClassOverride()` so an armour keeps its base AC (and with it max Dex, check penalty, spell failure, weight and cost) whatever chest part it shows.
++- Tweaks: added `NWNX_TWEAKS_FIX_VISUAL_TRANSFORM_LERP_PROGRESS` (default on) so a client joins a linear visual transform lerp where it is instead of at its start.
++- Events: added events `NWNX_ON_INPUT_DRIVE_{BEFORE|AFTER}` which fire when the movement keys a player holds change; skipping stops the sideways step of Q and E.
+ 
+ ##### New Plugins
+ - Watchcat: Improved hang detection. When the main loop stalls, Watchcat repeatedly samples the main thread’s callstack, aggregates the most frequent stacks, and logs them to pinpoint the cause. Stalls that never recover force a fatal shutdown. Do not run alongside the Watchdog: They really don't get along.
+diff --git a/NWNXLib/API/FunctionsLinux.hpp b/NWNXLib/API/FunctionsLinux.hpp
+index df4ba3a499..cbd04d29cc 100644
+--- a/NWNXLib/API/FunctionsLinux.hpp
++++ b/NWNXLib/API/FunctionsLinux.hpp
+@@ -5,6 +5,8 @@ NWNX_EXPECT_VERSION(8193, 37);
+ NWNXLIB_FUNCTION(_ZN21CServerExoAppInternal8SaveGameEjR10CExoStringS1_P10CNWSPlayeriS1_)
+ NWNXLIB_FUNCTION(_ZN16CGameObjectArrayC1Ei)
+ NWNXLIB_FUNCTION(_ZN10CNWSPlayerD1Ev)
++NWNXLIB_FUNCTION(_ZN25ObjectVisualTransformData5WriteEP10CNWSPlayerP10CNWMessageRKS_)
++NWNXLIB_FUNCTION(_ZNK9LerpFloat8ProgressEv)
+ NWNXLIB_FUNCTION(_ZN10CNWSModule15LoadModuleStartE10CExoStringiiRKN6NWSync13AdvertisementE)
+ 
+ // Hooking functions that override a virtual function doesn't work with the new &Class::Function way...
+diff --git a/Plugins/Tweaks/CMakeLists.txt b/Plugins/Tweaks/CMakeLists.txt
+index 9def9d14f5..9b9969b66d 100644
+--- a/Plugins/Tweaks/CMakeLists.txt
++++ b/Plugins/Tweaks/CMakeLists.txt
+@@ -25,6 +25,7 @@ add_plugin(Tweaks
+     "FixStaleItemsInItemRepository.cpp"
+     "FixTriggerEnterDetection.cpp"
+     "FixTriggerPointTest.cpp"
++    "FixVisualTransformLerpProgress.cpp"
+     "FixUnlimitedPotionsBug.cpp"
+     "FixTakeGoldNoCallerCrash.cpp"
+     "FixGridSearchOutOfBounds.cpp"
+diff --git a/Plugins/Tweaks/FixVisualTransformLerpProgress.cpp b/Plugins/Tweaks/FixVisualTransformLerpProgress.cpp
+new file mode 100644
+index 0000000000..6260518dc0
+--- /dev/null
++++ b/Plugins/Tweaks/FixVisualTransformLerpProgress.cpp
+@@ -0,0 +1,59 @@
++#include "nwnx.hpp"
++
++#include "API/CNWMessage.hpp"
++#include "API/CNWSPlayer.hpp"
++#include "API/ObjectVisualTransformData.hpp"
++
++// A client starts a visual transform lerp over when it hears of it, up to an object update late (0.2 s) or, coming
++// into sight, seconds late: the progress in the message is ignored. A linear lerp's rest is a lerp too, so that is sent.
++
++namespace Tweaks {
++
++using namespace NWNXLib;
++using namespace NWNXLib::API;
++
++static constexpr int LERP_LINEAR = 1;
++
++void FixVisualTransformLerpProgress() __attribute__((constructor));
++void FixVisualTransformLerpProgress()
++{
++    if (!Config::Get<bool>("FIX_VISUAL_TRANSFORM_LERP_PROGRESS", true))
++        return;
++
++    LOG_INFO("Clients join a linear visual transform lerp where it is instead of at its start.");
++
++    static Hooks::Hook s_WriteHook = Hooks::HookFunction(Functions::_ZN25ObjectVisualTransformData5WriteEP10CNWSPlayerP10CNWMessageRKS_,
++        (void*)+[](CNWSPlayer *pPlayer, CNWMessage *pMessage, const ObjectVisualTransformData &data) -> void
++        {
++            struct Whole { LerpFloat *pLerp; float fFrom; float fDuration; };
++            static std::vector<Whole> s_whole;
++            s_whole.clear();
++
++            for (auto &scope : const_cast<ObjectVisualTransformData&>(data).m_scopes)
++            {
++                auto &t = scope.second;
++                for (auto *pLerp : { &t.m_scale.x, &t.m_scale.y, &t.m_scale.z, &t.m_rotate.x, &t.m_rotate.y, &t.m_rotate.z,
++                                     &t.m_translate.x, &t.m_translate.y, &t.m_translate.z, &t.m_animationSpeed })
++                {
++                    if (pLerp->m_lerp_type != LERP_LINEAR || pLerp->m_behavior_flags || pLerp->m_value_from == pLerp->m_value_to)
++                        continue;
++                    const float fProgress = ((float(*)(const LerpFloat*))Functions::_ZNK9LerpFloat8ProgressEv)(pLerp);
++                    if (fProgress <= 0.0f || fProgress >= 1.0f)
++                        continue;
++                    s_whole.push_back({ pLerp, pLerp->m_value_from, pLerp->m_lerp_duration });
++                    pLerp->m_value_from += (pLerp->m_value_to - pLerp->m_value_from) * fProgress;
++                    pLerp->m_lerp_duration *= 1.0f - fProgress;
++                }
++            }
++
++            s_WriteHook->CallOriginal<void>(pPlayer, pMessage, data);
++
++            for (auto &whole : s_whole)
++            {
++                whole.pLerp->m_value_from = whole.fFrom;
++                whole.pLerp->m_lerp_duration = whole.fDuration;
++            }
++        }, Hooks::Order::Early);
++}
++
++}
+diff --git a/Plugins/Tweaks/README.md b/Plugins/Tweaks/README.md
+index 186a149ea8..72c41ba50f 100644
+--- a/Plugins/Tweaks/README.md
++++ b/Plugins/Tweaks/README.md
+@@ -68,6 +68,7 @@ Tweaks stuff. See below.
+ | `NWNX_TWEAKS_FIX_INVENTORY_PANEL_OWNER_CRASH` | true or false | An open inventory panel whose owner is not (or no longer) a creature is closed instead of crashing the server. |
+ | `NWNX_TWEAKS_FIX_AOE_JUMP_WITHOUT_AREA_CRASH` | true or false | A creature jumping to another area while linked to an area of effect that is in no area no longer crashes the server. |
+ | `NWNX_TWEAKS_FIX_ITEM_PROPERTY_REMOVED_STALE_EFFECTS` | true or false | Removing an item property (e.g. unequipping a True Seeing or darkvision item while Darkness has left an inactive blindness) no longer frees one of its effects twice, which crashes the server. |
++| `NWNX_TWEAKS_FIX_VISUAL_TRANSFORM_LERP_PROGRESS` | true or false (default: true) | A client joins a linear `SetObjectVisualTransform()` lerp where it is. The engine sends the progress but clients ignore it and start over, up to 0.2 s late at every object update and by any time for an object that comes into sight mid-lerp. |
+ 
+ ## Environment variable values
+ 

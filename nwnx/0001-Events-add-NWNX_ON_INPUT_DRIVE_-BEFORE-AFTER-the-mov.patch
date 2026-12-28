@@ -1,0 +1,190 @@
+From 9dcf90040155a31672b2b62715c361833cfae1c9 Mon Sep 17 00:00:00 2001
+From: plenarius <plenarius@users.noreply.github.com>
+Date: Mon, 28 Dec 2026 19:33:08 +0000
+Subject: [PATCH 1/2] Events: add NWNX_ON_INPUT_DRIVE_{BEFORE|AFTER}, the
+ movement keys a player holds
+
+---
+ Plugins/Events/Events/InputEvents.cpp   | 105 +++++++++++++++++++++++-
+ Plugins/Events/NWScript/nwnx_events.nss |  17 ++++
+ 2 files changed, 121 insertions(+), 1 deletion(-)
+
+diff --git a/Plugins/Events/Events/InputEvents.cpp b/Plugins/Events/Events/InputEvents.cpp
+index 6fe216a859..8e58ead229 100644
+--- a/Plugins/Events/Events/InputEvents.cpp
++++ b/Plugins/Events/Events/InputEvents.cpp
+@@ -4,6 +4,11 @@
+ #include "API/CNWSCreature.hpp"
+ #include "API/CAppManager.hpp"
+ #include "API/CServerExoApp.hpp"
++#include "API/CServerExoAppInternal.hpp"
++#include "API/CPathfindInformation.hpp"
++#include "API/CLastUpdateObject.hpp"
++
++#include <chrono>
+ 
+ namespace Events {
+ 
+@@ -52,7 +57,7 @@ void InputEvents()
+                                                  &AddCastSpellActionsHook, Hooks::Order::Early);
+     });
+ 
+-    InitOnFirstSubscribe("NWNX_ON_INPUT_(KEYBOARD|TOGGLE_PAUSE|EMOTE)_.*", []() {
++    InitOnFirstSubscribe("NWNX_ON_INPUT_(KEYBOARD|DRIVE|TOGGLE_PAUSE|EMOTE)_.*", []() {
+         s_HandlePlayerToServerInputMessageHook = Hooks::HookFunction(
+                 &CNWSMessage::HandlePlayerToServerInputMessage,
+                 &HandlePlayerToServerInputMessageHook, Hooks::Order::Early);
+@@ -207,6 +212,93 @@ int32_t AddCastSpellActionsHook(CNWSCreature *pCreature, uint32_t nSpellId, int3
+     return retVal;
+ }
+ 
++// The client sends its drive flags when a key changes and every 0.5 s while one is held, and an abort at every release.
++enum DriveFlags : uint8_t
++{
++    DRIVE_MOVE = 0x03, // 1 walk, 2 back, 3 run
++    DRIVE_LEFT = 0x04,
++    DRIVE_RIGHT = 0x08,
++    DRIVE_TURN_LEFT = 0x10,
++    DRIVE_TURN_RIGHT = 0x20,
++    DRIVE_STRAFE = DRIVE_LEFT | DRIVE_RIGHT,
++};
++
++struct DriveState
++{
++    uint8_t nFlags = 0;
++    bool bNoStrafe = false;
++};
++static std::unordered_map<ObjectID, DriveState> s_driveStates;
++static bool s_bHoldQueued = false;
++
++// The client walks sideways by itself, again every 0.25 s; path number 0 makes it take the server's path over its own.
++static void HoldStrafingClients()
++{
++    static uint64_t s_nLast = 0;
++    s_bHoldQueued = false;
++
++    const auto nNow = std::chrono::duration_cast<std::chrono::milliseconds>(
++            std::chrono::steady_clock::now().time_since_epoch()).count();
++    const bool bSend = (uint64_t)nNow >= s_nLast + 25;
++    if (bSend)
++        s_nLast = nNow;
++
++    bool bAny = false;
++    for (auto it = s_driveStates.begin(); it != s_driveStates.end();)
++    {
++        auto *pCreature = Utils::AsNWSCreature(Utils::GetGameObject(it->first));
++        auto *pPlayer = pCreature ? Globals::AppManager()->m_pServerExoApp->GetClientObjectByObjectId(it->first) : nullptr;
++        if (!pPlayer)
++        {
++            it = s_driveStates.erase(it);
++            continue;
++        }
++        if (it->second.bNoStrafe)
++        {
++            bAny = true;
++            auto *pLUO = bSend ? pPlayer->GetLastUpdateObject(it->first) : nullptr;
++            if (pLUO && pCreature->m_pcPathfindInformation)
++            {
++                pCreature->m_pcPathfindInformation->m_nClientPathNumber = 0;
++                pLUO->m_vPosition = {};
++                pLUO->m_vWalkTo = {};
++                pLUO->m_nPlayerPathNumber = 0xFF;
++                pLUO->m_nAnimation = -1;
++                Globals::AppManager()->m_pServerExoApp->GetNWSMessage()->SendServerToPlayerGameObjUpdate(pPlayer, it->first, 400);
++            }
++        }
++        ++it;
++    }
++
++    if (bAny)
++    {
++        s_bHoldQueued = true;
++        Tasks::QueueOnMainThread(HoldStrafingClients);
++    }
++}
++
++static void SignalDrive(ObjectID oidPlayer, uint8_t nFlags)
++{
++    auto &state = s_driveStates[oidPlayer];
++    if (state.nFlags == nFlags)
++        return;
++    state.nFlags = nFlags;
++
++    auto PushAndSignal = [&](const std::string& ev) -> bool {
++        PushEventData("FLAGS", std::to_string(nFlags));
++        return SignalEvent(ev, oidPlayer);
++    };
++
++    const bool bNoStrafe = !PushAndSignal("NWNX_ON_INPUT_DRIVE_BEFORE") && (nFlags & DRIVE_STRAFE);
++    s_driveStates[oidPlayer].bNoStrafe = bNoStrafe;
++    if (bNoStrafe && !s_bHoldQueued)
++    {
++        s_bHoldQueued = true;
++        Tasks::QueueOnMainThread(HoldStrafingClients);
++    }
++    PushAndSignal("NWNX_ON_INPUT_DRIVE_AFTER");
++}
++
+ int32_t HandlePlayerToServerInputMessageHook(CNWSMessage *pMessage, CNWSPlayer *pPlayer, uint8_t nMinor)
+ {
+     static std::unordered_map<ObjectID, bool> skipDriveActionEvent;
+@@ -243,6 +335,16 @@ int32_t HandlePlayerToServerInputMessageHook(CNWSMessage *pMessage, CNWSPlayer *
+ 
+         case Constants::MessageInputMinor::DriveControl:
+         {
++            if (pMessage->m_nReadBufferPtr + 15 > pMessage->m_nReadBufferSize)
++                return s_HandlePlayerToServerInputMessageHook->CallOriginal<int32_t>(pMessage, pPlayer, nMinor);
++
++            SignalDrive(pPlayer->m_oidNWSObject, Utils::PeekMessage<uint8_t>(pMessage, 14));
++            if (s_driveStates[pPlayer->m_oidNWSObject].bNoStrafe)
++            {
++                pMessage->m_pnReadBuffer[pMessage->m_nReadBufferPtr + 14] &= ~DRIVE_STRAFE;
++                pMessage->m_pnReadBuffer[pMessage->m_nReadBufferPtr + 13] = 0; // the path number
++            }
++
+             if (skipDriveActionEvent[pPlayer->m_oidNWSObject])
+                 return s_HandlePlayerToServerInputMessageHook->CallOriginal<int32_t>(pMessage, pPlayer, nMinor);
+ 
+@@ -279,6 +381,7 @@ int32_t HandlePlayerToServerInputMessageHook(CNWSMessage *pMessage, CNWSPlayer *
+         case Constants::MessageInputMinor::AbortDriveControl:
+         {
+             skipDriveActionEvent[pPlayer->m_oidNWSObject] = false;
++            SignalDrive(pPlayer->m_oidNWSObject, 0);
+             return s_HandlePlayerToServerInputMessageHook->CallOriginal<int32_t>(pMessage, pPlayer, nMinor);
+         }
+ 
+diff --git a/Plugins/Events/NWScript/nwnx_events.nss b/Plugins/Events/NWScript/nwnx_events.nss
+index 7aa1428f03..04387ca74c 100644
+--- a/Plugins/Events/NWScript/nwnx_events.nss
++++ b/Plugins/Events/NWScript/nwnx_events.nss
+@@ -1245,6 +1245,21 @@ _______________________________________
+           NWNX_Object_SetPosition(oPlayer, GetPositionFromLocation(locPlayer));
+           ApplyEffectToObject(DURATION_TYPE_PERMANENT, EffectVisualEffect(VFX_DUR_CUTSCENE_INVISIBILITY), oBoulder);
+ 
++_______________________________________
++    ## Input Drive Events
++    - NWNX_ON_INPUT_DRIVE_BEFORE
++    - NWNX_ON_INPUT_DRIVE_AFTER
++
++    `OBJECT_SELF` = The player
++
++    Event Data Tag        | Type   | Notes
++    ----------------------|--------|-------
++    FLAGS                 | int    | The movement keys now held: 1 = walk forward, 2 = back, 3 = run forward, 4 = left (Q), 8 = right (E), 16 = turn left, 32 = turn right |
++
++    @note Fires only when the held keys change, 0 when the last one is let go. Skipping the BEFORE event stops the sideways
++          part of the movement (Q and E) until the next change; the rest of it goes on.
++    @note The client sends nothing while the creature can't move, and steps sideways without this event in combat.
++
+ _______________________________________
+     ## Input Keyboard Events
+     - NWNX_ON_INPUT_TOGGLE_PAUSE_BEFORE
+@@ -2156,6 +2171,8 @@ const string NWNX_ON_INPUT_CAST_SPELL_BEFORE = "NWNX_ON_INPUT_CAST_SPELL_BEFORE"
+ const string NWNX_ON_INPUT_CAST_SPELL_AFTER = "NWNX_ON_INPUT_CAST_SPELL_AFTER";
+ const string NWNX_ON_INPUT_KEYBOARD_BEFORE = "NWNX_ON_INPUT_KEYBOARD_BEFORE";
+ const string NWNX_ON_INPUT_KEYBOARD_AFTER = "NWNX_ON_INPUT_KEYBOARD_AFTER";
++const string NWNX_ON_INPUT_DRIVE_BEFORE = "NWNX_ON_INPUT_DRIVE_BEFORE";
++const string NWNX_ON_INPUT_DRIVE_AFTER = "NWNX_ON_INPUT_DRIVE_AFTER";
+ const string NWNX_ON_INPUT_TOGGLE_PAUSE_BEFORE = "NWNX_ON_INPUT_TOGGLE_PAUSE_BEFORE";
+ const string NWNX_ON_INPUT_TOGGLE_PAUSE_AFTER = "NWNX_ON_INPUT_TOGGLE_PAUSE_AFTER";
+ const string NWNX_ON_OBJECT_LOCK_BEFORE = "NWNX_ON_OBJECT_LOCK_BEFORE";
