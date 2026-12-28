@@ -1,31 +1,30 @@
-From d639423671f99b3bc8a002982816b5bd0d75095a Mon Sep 17 00:00:00 2001
+From 58cf6ce6ff1849db298aba21f8bd8e066eb1b989 Mon Sep 17 00:00:00 2001
 From: plenarius <plenarius@users.noreply.github.com>
-Date: Mon, 28 Dec 2026 19:33:08 +0000
+Date: Mon, 28 Dec 2026 20:06:09 +0000
 Subject: [PATCH 2/2] Tweaks: a client joins a linear visual transform lerp
  where it is
 
 ---
- CHANGELOG.md                                  |  2 +
+ CHANGELOG.md                                  |  1 +
  NWNXLib/API/FunctionsLinux.hpp                |  2 +
  Plugins/Tweaks/CMakeLists.txt                 |  1 +
  .../Tweaks/FixVisualTransformLerpProgress.cpp | 59 +++++++++++++++++++
  Plugins/Tweaks/README.md                      |  1 +
- 5 files changed, 65 insertions(+)
+ 5 files changed, 64 insertions(+)
  create mode 100644 Plugins/Tweaks/FixVisualTransformLerpProgress.cpp
 
 diff --git a/CHANGELOG.md b/CHANGELOG.md
-index 025918abea..6f3156f4a5 100644
+index f65d05c611..6f3156f4a5 100644
 --- a/CHANGELOG.md
 +++ b/CHANGELOG.md
-@@ -37,6 +37,8 @@ https://github.com/nwnxee/unified/compare/build8193.37.13...HEAD
+@@ -37,6 +37,7 @@ https://github.com/nwnxee/unified/compare/build8193.37.13...HEAD
  - SQL: Added `NWNX_SQL_QUERY_METRICS_ID_AS_FIELD` to send the query ID of `NWNX_SQL_QUERY_METRICS` as a field instead of a tag, so a long running server doesn't hit InfluxDB's `max-values-per-tag` limit.
  - Optimizations: added `NWNX_OPTIMIZATIONS_GET_OBJECT_BY_TAG` to keep the tag lookup table in a hash map, which makes `GetObjectByTag()` and adding or removing tagged objects faster on modules with many objects.
  - Item: added `NWNX_ITEM_ARMOR_AC_OVERRIDE` and `NWNX_Item_{Set|Get|Clear}ArmorClassOverride()` so an armour keeps its base AC (and with it max Dex, check penalty, spell failure, weight and cost) whatever chest part it shows.
 +- Tweaks: added `NWNX_TWEAKS_FIX_VISUAL_TRANSFORM_LERP_PROGRESS` (default on) so a client joins a linear visual transform lerp where it is instead of at its start.
-+- Events: added events `NWNX_ON_INPUT_DRIVE_{BEFORE|AFTER}` which fire when the movement keys a player holds change; skipping stops the sideways step of Q and E.
+ - Events: added events `NWNX_ON_INPUT_DRIVE_{BEFORE|AFTER}` which fire when the movement keys a player holds change; skipping stops the sideways step of Q and E.
  
  ##### New Plugins
- - Watchcat: Improved hang detection. When the main loop stalls, Watchcat repeatedly samples the main thread’s callstack, aggregates the most frequent stacks, and logs them to pinpoint the cause. Stalls that never recover force a fatal shutdown. Do not run alongside the Watchdog: They really don't get along.
 diff --git a/NWNXLib/API/FunctionsLinux.hpp b/NWNXLib/API/FunctionsLinux.hpp
 index df4ba3a499..cbd04d29cc 100644
 --- a/NWNXLib/API/FunctionsLinux.hpp
