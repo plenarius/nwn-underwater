@@ -125,6 +125,9 @@ for new, old in COPY.items():
         t = m.text()
     if new == 'uw_wreck':
         m = uwlib.Mdl(t); m.nodes = [q for n in m.nodes for q in (chop(n) if n.type == 'trimesh' and 'faces' in n.tab and (n.get('render') or ['1'])[0] != '0' else [n])]; t = m.text()
+    if new in ('uw_wreck', 'uw_hull', 'uw_rib', 'uw_plank', 'uw_rudder'):
+        # Open shells: the game would draw their shadows as hard-edged blocks on the bed.
+        t = re.sub(r'(?mi)^\s*shadow\s.*\n', '', t); t = re.sub(r'(?mi)^(\s*node trimesh .*\n)', r'\g<1>  shadow 0\n', t)
     put(new + '.mdl', t)
 
 # The kelp's texture with its colour spread out under the cut-away parts, which else shine white at the leaves' edges.

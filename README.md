@@ -1,6 +1,8 @@
 # nwn-underwater
 
-![The wreck in the demo area](docs/wreck.jpg)
+[![A dive to the wreck, and a fight with a great white](docs/dive.webp)](docs/dive.mp4)
+
+*Click for the film with sound.*
 
 Swimming and diving for Neverwinter Nights: Enhanced Edition.
 
