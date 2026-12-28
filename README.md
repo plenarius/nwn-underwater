@@ -1,6 +1,6 @@
 # nwn-underwater
 
-*(the film goes here)*
+![The wreck in the demo area](docs/wreck.jpg)
 
 Swimming and diving for Neverwinter Nights: Enhanced Edition.
 
@@ -55,7 +55,8 @@ To build the hak, the demo and the zip from source, see the top of [build.sh](bu
 - The camera does not stop at a wreck or a rock as it does at a wall. Swim close by one and it can end up inside.
 - Seen from above, a very big single piece of a model (over 9 metres) is only a dark shape in the water.
 - The shaders are changed copies of those of game version 8193.37. After a game update they may need to be done again.
-- Only the desktop client was tried, on a processor drawing with Mesa. Phones, tablets and Macs were not.
+- Only the Linux desktop client was tried: the diving on a processor drawing with Mesa, the look on an NVIDIA card as well. Phones,
+  tablets and Macs were not.
 
 ## Credits and licence
 

@@ -158,7 +158,8 @@ void UwSeaAbove(inout vec3 c, highp vec3 p, vec3 dir)
     float down = max(-dir.z, 0.05), glare = 1.0 - down;
     glare *= glare;
     float clear = exp(-0.22 * (deep + min(deep / down, 12.0)) * 0.5) * (1.0 - 0.75 * glare * glare);
-    vec3 murk = vec3(0.17, 0.33, 0.36) * min(UwLuma(lightAreaAmbient + lightAreaDiffuse), 1.0);
+    // The game's own water, paler toward the horizon: any other colour makes a cut-out of a big thing.
+    vec3 murk = mix(vec3(0.200, 0.262, 0.265), vec3(0.34, 0.40, 0.41), glare * glare) * min(UwLuma(lightAreaAmbient + lightAreaDiffuse), 1.0);
     c = mix(murk, c * vec3(0.80, 0.97, 1.0), mix(1.0, clear, smoothstep(0.0, 0.25, deep)));
 #if NO_DISCARD != 1
     // Leaves' soft edges: shiny water comes after them, so they would blend with the dry bed and keep the water out.
@@ -202,11 +203,11 @@ void UwLand(inout vec3 c, inout float fogAmount)
             highp float t = UwSeaTime();
             // Clouds of brighter and darker water drift over.
             float cloud = 0.9 + 0.45 * sin(q.x * 0.21 + t * 0.13 + 1.7 * sin(q.y * 0.17 - t * 0.09));
-            net = UwCaustic(q * 0.62, t * 0.5) * cloud * face * (1.0 - smoothstep(near * 0.4, near, dist));
+            net = UwCaustic(q * 1.45, t * 0.7) * cloud * face * (1.0 - smoothstep(near * 0.4, near, dist));
         }
         // Strongest just under the surface, never quite gone. Lamplight has no net and loses nothing on its way down.
         net *= 1.0 + 0.35 * day.r;
-        c *= mix((1.05 + 2.3 * net * vec3(0.92, 1.0, 0.94)) * day, vec3(1.15), lamp);
+        c *= mix((1.05 + 1.5 * net * vec3(0.92, 1.0, 0.94)) * day, vec3(1.15), lamp);
         c += vec3(0.045, 0.105, 0.105) * net * day;
     #else
         c *= mix(day, vec3(1.0), lamp);
