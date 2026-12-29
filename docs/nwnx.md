@@ -4,12 +4,18 @@ Two small patches for [NWNX:EE](https://github.com/nwnxee/unified), in `nwnx/`. 
 
 | Patch | What it does | Without it |
 |---|---|---|
-| `0001` Events | adds `NWNX_ON_INPUT_DRIVE_BEFORE` and `_AFTER`: the movement keys a player holds (event data `FLAGS`: 1 forwards, 2 back, 4 Q, 8 E) | keys are guessed from the way you slip sideways. You drift about two metres to the side, and the dive starts late |
+| `0001` Events | adds `NWNX_ON_INPUT_DRIVE_BEFORE` and `_AFTER`: the movement keys a player holds (event data `FLAGS`: 1 walk forward, 2 back, 3 run, 4 sidestep left, 8 sidestep right) | keys are guessed from the way you slip sideways. You drift about two metres to the side, and the dive starts late |
 | `0002` Tweaks | a player who comes near sees a running visual glide where it is now, not from its start | other swimmers and sharks can jump when they come into sight |
 
 The second is on by default. `NWNX_TWEAKS_FIX_VISUAL_TRANSFORM_LERP_PROGRESS=false` turns it off.
 
-## Build
+Both are offered to NWNX itself: [#1954](https://github.com/nwnxee/unified/pull/1954) and [#1955](https://github.com/nwnxee/unified/pull/1955).
+
+## Ready-built
+
+`nwnx-underwater.zip`, beside the release, holds all plugins with both patches in them (build 8193.37, Linux). Use its whole `Binaries` folder.
+
+## Build it yourself
 
 The patches are made for commit `d3dc4ea79e` of the master branch (December 2026, build 8193.37).
 
@@ -34,7 +40,7 @@ on. Damage is easy to forget: diving stays off without it, and the log says so.
 
 ## For the authors of other scripts
 
-The event is useful outside the water too. It fires when the held keys *change*. Skipping it stops the sideways step of Q and E, and nothing else.
+The event is useful outside the water too. It fires when the held keys *change*. Skipping it stops the step to the side, and nothing else.
 
     NWNX_Events_SubscribeEvent("NWNX_ON_INPUT_DRIVE_BEFORE", "my_script");
     ...
