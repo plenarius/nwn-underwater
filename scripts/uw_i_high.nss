@@ -13,6 +13,7 @@ const float UW_HIGH_UP = 0.6;   // the spring
 const float UW_HIGH_G = 9.8;
 const float UW_HIGH_SET = 0.6;   // from the start of a leap_* animation to the spring, standing...
 const float UW_HIGH_RUN = 0.35;  // ...and running
+const float UW_HIGH_STOP = 0.2;  // from holding a runner to that: a client whose player still runs drops the animation
 const float UW_HIGH_REST = 0.95; // from the spring to a leap_* animation's last pose
 const float UW_HIGH_FAST = 3.0;  // m/s: faster is a run
 const float UW_HIGH_BARE = 0.6;  // how long before the edge a runner's cloak goes
@@ -315,30 +316,36 @@ void High_Off(object p)
     Uw_S(p, "cat", 0.0);
 }
 
-/// The last stride: the animation's own, on a planted foot.
-void High_Run(object p)
+/// How far they glide, ahead and to the side, from where they really stand.
+void High_Aim(object p)
 {
-    SetLocalInt(p, "uw_fly", 2);
-    High_Play(p, GetLocalString(p, "uw_way"));
+    vector v = GetPosition(p), w = GetPositionFromLocation(GetLocalLocation(p, "uw_land")), u = Vector(w.x - v.x, w.y - v.y);
+    float a = VectorToAngle(u) - GetFacing(p), r = VectorMagnitude(u);
+    Uw_S(p, "fr", r * cos(a));
+    Uw_S(p, "fx", -r * sin(a));
 }
 
 /// bRun: a stride before it, on the run; else standing at it. The client draws a creature that is put elsewhere anew, which takes it up to 0.4 s, and tells the camera
 /// at once: so the camera gets a rail of its own out to the water, and p only goes there under the splash.
 void High_Leap(object p, int bRun)
 {
-    High_Lay(p, GetPosition(p));
-    vector v = GetPosition(p), w = High_Ring(p);
+    vector v = GetPosition(p);
+    if (bRun) // still coming: the rail lies ready
+        v = GetPosition(High_Rail(p, 0));
+    else
+        High_Lay(p, v);
+    vector w = High_Ring(p);
     vector u = Vector(w.x - v.x, w.y - v.y);
     float r = VectorMagnitude(u), fDrop = v.z - (Uw_Z(p) - UW_NECK);
     ClearAllActions(TRUE);
     Uw_Cloak(p, TRUE);
-    SetFacing(VectorToAngle(u));
+    if (!bRun) // turned, a client whose player still runs drops the animation too: High_Aim makes up for it
+        SetFacing(VectorToAngle(u));
     // A client that holds a key goes on telling where its player walks, and would pull them back out of the water.
     High_Hold(p, TRUE);
     SetLocalInt(p, "uw_fly", 1);
     DeleteLocalInt(p, "uw_strip");
     Uw_S(p, "fd", fDrop);
-    Uw_S(p, "fr", r);
     // Only the standing dive is made for a start with both feet: the others take their stride from standing too.
     string sWay = High_Leaping(p, bRun);
     int bStep = sWay != "dive";
@@ -360,7 +367,8 @@ void High_Leap(object p, int bRun)
     float fRoom = Uw_RoomAt(GetArea(p), w, GetFacing(p), Uw_Z(p) + 0.5, 0, 1.7);
     SetCameraFacing(GetFacing(p), 5.5, asin(Uw_Mid(fRoom / 5.5, 0.05, 0.31)), CAMERA_TRANSITION_TYPE_VERY_FAST);
     float fWait = UW_HIGH_AGE - Uw_F(p, "raila"), fSet = bStep ? UW_HIGH_RUN : UW_HIGH_SET;
-    Uw_S(p, "fs", -(fWait > fSet && !bRun ? fWait : fSet));
+    fWait = bRun ? fSet + UW_HIGH_STOP : fWait > fSet ? fWait : fSet;
+    Uw_S(p, "fs", -fWait);
     Uw_S(p, "fset", fSet);
     // From a low bank they are in well before the end of their way: the ring comes to meet them.
     float fBack, n = High_Up() + High_Down(fDrop);
@@ -372,9 +380,7 @@ void High_Leap(object p, int bRun)
         Mark_Glide(o, OBJECT_VISUAL_TRANSFORM_TRANSLATE_Y, GetLocalFloat(o, "y") - u.y / r * fBack, 0.5);
     }
     Uw_S(p, "fback", fBack);
-    Mark_Leap(p, fSet + High_Up() + High_Down(fDrop));
-    if (bRun) // now: a tick's wait is a stumble
-        High_Run(p);
+    Mark_Leap(p, (bRun ? fWait : fSet) + High_Up() + High_Down(fDrop));
 }
 
 /// Into the water, for the client to draw anew there. Still in their own body and in the leap's last pose: High_Under.
@@ -398,8 +404,12 @@ void High_Frame(object p, float dt, float t)
     else if (nPart == 2 && s >= 0.0)
     {
         SetLocalInt(p, "uw_fly", 3);
+        High_Aim(p);
+        r = Uw_F(p, "fr");
         UwFx_Sound(p, "uwf_leap");
         High_Glide(p, 0.0, UW_HIGH_UP, 0.0, (r - fo) * n1 / n, OBJECT_VISUAL_TRANSFORM_LERP_EASE_OUT, n1);
+        SetObjectVisualTransform(p, OBJECT_VISUAL_TRANSFORM_TRANSLATE_X, 0.001);
+        SetObjectVisualTransform(p, OBJECT_VISUAL_TRANSFORM_TRANSLATE_X, Uw_F(p, "fx"), OBJECT_VISUAL_TRANSFORM_LERP_LINEAR, n);
     }
     else if (nPart == 3 && s >= n1 && !GetLocalInt(p, "uw_fall"))
     {
@@ -485,6 +495,7 @@ int High_Under(object p, float dt)
     float s = Uw_F(p, "fu"), z = Uw_Lift(p, -UW_HIGH_IN, Vector());
     if (s == 0.0)
     {
+        SetObjectVisualTransform(p, OBJECT_VISUAL_TRANSFORM_TRANSLATE_X, 0.001);
         SetObjectVisualTransform(p, OBJECT_VISUAL_TRANSFORM_TRANSLATE_Y, 0.001);
         Uw_S(p, "camw", Uw_F(p, "camz"));
         // The jump stands them up, whatever they are told to play: a diver is turned over, feet above.
@@ -592,7 +603,7 @@ void High_Watch(object p, float dt)
             Uw_Cloak(p, TRUE);
             Uw_S(p, "bare", 0.0);
         }
-        if (d < High_Stride(p) + h * 0.1)
+        if (d < High_Stride(p) + h * (UW_HIGH_STOP + 0.05))
         {
             AssignCommand(p, High_Leap(p, TRUE));
             return;
