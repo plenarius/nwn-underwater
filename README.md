@@ -11,6 +11,9 @@ changed yours); hold W as well to go at a slope. Under water there is a
 lit sea bed, shafts of light, kelp that bends out of your way, shoals that scatter, and sharks that circle, bite and can be
 fought at any depth. Seen from the shore, what lies under the water shows through it.
 
+From a height you leap in. Run off a cliff, a quay or a rock with deep water below it, and you dive. Two glowing feet show
+where, and a ring on the water shows where you come down. A cannonball is there too, and two ways to jump feet first.
+
 Players need no changed client, only the hak. The server needs [NWNX:EE](https://github.com/nwnxee/unified).
 
 ## Try it (five minutes)
@@ -19,18 +22,22 @@ You need the game and a server with NWNX:EE. Get `nwn-underwater.zip` from the r
 
 1. Copy `hak/*.hak` to the `hak` folder and `modules/underwater-demo.mod` to the `modules` folder, on the server and on your
    own machine (the folder is `Documents/Neverwinter Nights`, on Linux `~/.local/share/Neverwinter Nights`).
-2. Start the server with the module `underwater-demo` and these NWNX plugins on: Core, Events, Creature, Damage, Tweaks. With
+2. Start the server with the module `underwater-demo` and these NWNX plugins on: Core, Events, Creature, Damage, Object,
+   Visibility, Tweaks. With
    the usual Docker image that is:
 
        docker run --rm -p 5121:5121/udp -v /path/to/home:/nwn/home \
          -e NWN_MODULE=underwater-demo -e NWNX_CORE_SKIP_ALL=1 -e NWNX_CORE_SKIP=n -e NWNX_EVENTS_SKIP=n \
-         -e NWNX_CREATURE_SKIP=n -e NWNX_DAMAGE_SKIP=n -e NWNX_TWEAKS_SKIP=n nwnxee/unified
+         -e NWNX_CREATURE_SKIP=n -e NWNX_DAMAGE_SKIP=n -e NWNX_OBJECT_SKIP=n -e NWNX_VISIBILITY_SKIP=n \
+         -e NWNX_TWEAKS_SKIP=n nwnxee/unified
 
    The server's log says `nwn-underwater: ready`.
-3. Join with any character (it gets a few levels), and walk north into the water.
+3. Join with any character (it gets a few levels), and walk north into the water. For a leap, run up one of the
+   two tongues of rock and off its end. The high one is to the right, the low one to the left. Say `ball`, `pole`, `flail` or `dive`
+   to choose how you leap.
 
 It works with NWNX as it is. It works *well* with our two small patches to it: see [docs/nwnx.md](docs/nwnx.md). Without them
-the server can only guess from the way you move which key you hold: you drift to the side, and dives start late.
+the server can only guess from the way you move which key you hold: you drift to the side, dives start late, and only a running start makes a leap.
 
 ## Put it in your module
 
@@ -56,6 +63,8 @@ To build the hak, the demo and the zip from source, see the top of [build.sh](bu
 - An area has one water level.
 - A placeable with a walkmesh of its own stops a swimmer at every depth. Ours have none.
 - In the water the camera stops at nothing. Close to a wreck, a rock or a steep bank it can end up inside.
+- In a leap the player stands on the edge for the rules until the splash. Your own cloak is off from just before the leap until you
+  are ashore again.
 - Seen from above, a very big single piece of a model (over 9 metres) is only a dark shape in the water.
 - The shaders are changed copies of those of game version 8193.37. After a game update they may need to be done again.
 - Played only with the Linux desktop client, on an NVIDIA card. On a Mac with weak Intel graphics the picture was checked
@@ -65,4 +74,5 @@ To build the hak, the demo and the zip from source, see the top of [build.sh](bu
 
 The swimming animations began as **Quevy**'s Swimming Pheno, and the wreck is **Brother Roth**'s. The great
 white and the tiger shark are **PLUSH HYENA of DOOM**'s, the clam is **Vaéi**'s. Everyone is in
-[CREDITS.md](CREDITS.md), with the terms of each part. Our own code is under the [MIT licence](LICENSE).
+[CREDITS.md](CREDITS.md), with the terms of each part. Our own code is under the [MIT licence](LICENSE). **The sounds are not**: they are
+licensed recordings that may go along with this project, but may not be sold or passed on as sounds by themselves.

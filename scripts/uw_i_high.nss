@@ -251,6 +251,16 @@ int High_Edge(object p, float fWay, float fFar)
     }
     if (bEdge)
     {
+        // To the last tenth: a brink that jumps about under a runner has the rail laid again and again.
+        for (r = 0.1; r < 0.35; r += 0.1)
+        {
+            w = e + u * 0.1;
+            location l = Location(GetArea(p), w, 0.0);
+            w.z = GetGroundHeight(l);
+            if (!High_Walkable(GetSurfaceMaterial(l)) || w.z < e.z - 0.2)
+                break;
+            e = w;
+        }
         High_LookAt(p, e, fWay);
         SetLocalLocation(p, "uw_brink", Location(GetArea(p), e, fWay));
     }

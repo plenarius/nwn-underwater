@@ -2,7 +2,7 @@
 
 ## What you need
 
-- A server with NWNX:EE, and these plugins on: Core, Events, Creature, Damage, Tweaks. The usual setting is
+- A server with NWNX:EE, and these plugins on: Core, Events, Creature, Damage, Object, Visibility, Tweaks. The usual setting is
   `NWNX_<PLUGIN>_SKIP=n`.
 - Better: NWNX with our two patches. See [nwnx.md](nwnx.md).
 - Python 3 with numpy, if you have 2DA files of your own or want your own diving area (you will). The tools read the game's own
@@ -28,7 +28,7 @@ something of yours. Our rows are:
 | phenotype | 45, 87 | the swim body, and the one for large characters |
 | surfacemat | 24 | water to swim in |
 | visualeffects | 9960 to 9969 | splashes, bubbles, blood, silt |
-| placeables | 16500 to 16520 | fish, kelp, rocks, a clam, the wreck |
+| placeables | 16500 to 16522 | fish, kelp, rocks, a clam, the wreck, the two marks of an edge to dive from |
 | appearance | 16500, 16501 | the great white and the tiger shark. If you use neither, leave our `appearance.2da` out |
 
 To move the effects or the placeables: change the numbers in `2da/*.txt` and in `scripts/uw_c_config.nss`, compile the scripts
@@ -36,6 +36,20 @@ again and run `rows.py` again. The phenotypes cannot be moved easily: the number
 
 The hak also has six shaders of the game's in it, changed. If one of your haks has any of `fsfbpostpr`, `fsparticle`, `fst`,
 `fswater`, `inc_fog` or `inc_transform`, see [shaders.md](shaders.md).
+
+### If you have an `a_ba_custom.mdl`
+
+The leaps are animations of the player's own body. The game looks for those along a chain of models, and `a_ba_custom` is the
+link in it that is left free for the community. The hak has one that leads to our model `uw_leaps`, and from there on to where the
+game's own led. All the game's animations stay as they were.
+
+Many packs of extra animations have an `a_ba_custom.mdl` too. Only one of them can count. If yours hides ours, a leaping
+player stands stiff in the air. If ours hides yours, your animations are gone. So join them:
+
+    python3 tools/leaps.py /path/to/your/a_ba_custom.mdl nwn-underwater.hak joined
+
+It writes two files to `joined`: your own `a_ba_custom.mdl`, changed only to lead on to `uw_leaps`, and a `uw_leaps.mdl` that leads
+on to whatever yours led to. Put both into your top hak. It reads text models and compiled ones.
 
 ## 2. The script
 
@@ -64,6 +78,33 @@ A server without our Events patch says so once, when the first player swims.
 
 Nothing changes in your areas until one of them is a diving area: [make-your-own-area.md](make-your-own-area.md).
 
+## 5. Places to leap from
+
+You need not mark them. Any edge in a diving area will do, if
+
+- one can walk to it, and it is at least 0.6 m over the water (from 2 m up it is a real dive, lower down a flat one or a hop);
+- the water begins within 7 metres of it, straight ahead;
+- the water is at least 2.5 metres deep where the player comes down, which is 1 to 3.4 metres further out.
+
+Players see two glowing feet at the edge when they come near, and a ring on the water. Nobody else sees theirs. Whoever runs up to it
+with W held leaps. Whoever stands at it and presses W leaps from standing.
+
+How they leap is the local string `uw_leap`, on the player, or on the module for everyone who has none of their own:
+
+| `uw_leap` | |
+|---|---|
+| `dive` | head first (as without any) |
+| `ball` | a cannonball |
+| `pole` | feet first, straight as a post |
+| `flail` | feet first, arms and legs waving |
+| `none` | no leaps, and no marks |
+
+    SetLocalString(oPlayer, "uw_leap", "ball");
+
+From lower than 2 metres there is no time for these: divers do a flat racing dive from a run, and everybody else a small hop. To let
+players choose, call that line from a chat command, an item or a conversation. The demo does it in `demo/demo_chat.nss`. If the
+choice is to last, keep it in your own database and set it again when they log in.
+
 ## Living with other scripts
 
 - A swimmer has phenotype 45 or 87, and gets the old one back on the shore, on leaving the area and on logging out. If your
@@ -71,4 +112,7 @@ Nothing changes in your areas until one of them is a diving area: [make-your-own
 - Swimmers' heights, pitch and roll are visual transforms on the creature. Something else that sets those will fight with this.
 - In a diving area each player has `uw_hit` as their attack script of NWNX_Damage.
 - Shader slot 6 of the player is used, and audio stream 8. Both can be changed in `uw_c_config.nss`.
+- A leap uses the animation names `salute`, `getmid` and `getmidlp` of the player for a few seconds, and gives them back. If your
+  module replaces one of the three, set it again afterwards.
+- A leaping player's cloak is hidden with `SetHiddenWhenEquipped`, and shown again on the shore. One that was hidden before is left alone.
 - All local variables begin with `uw_`, `uws_` or `uwf_`.

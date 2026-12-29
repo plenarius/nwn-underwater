@@ -20,9 +20,27 @@ Terms on the Vault: "Open - Free & open only if project also open". What we chan
 | The five 2DA files in the hak | made by `tools/rows.py` | BioWare / Beamdog, with our rows | for use with the game only |
 | `inc_uw_water`, `inc_uw_screen` | `shaders/` | plenarius | MIT |
 | Scripts | `scripts/`, `demo/*.nss` | plenarius | MIT |
-| Effects and sounds | made by `fx/` (all computed; no recordings, no pictures) | plenarius | MIT |
+| **Sounds** | `fx/sounds` (recordings) | from a licensed sound library, mixed by plenarius | **not MIT**, see [below](#the-sounds) |
+| Animations of the leaps | `anim/leaps` | plenarius | MIT |
+| The animation model `a_ba_custom` | made by `tools/leaps.py`: the game's own with one line changed | BioWare / Beamdog | for use with the game only |
+| Effects, and the marks of an edge to dive from | made by `fx/` (all computed; no pictures) | plenarius | MIT |
 | Tools, demo area | `tools/`, `demo/`, `build.sh` | plenarius | MIT |
 | NWNX patches | `nwnx/` | plenarius | GPL 3, as [NWNX:EE](https://github.com/nwnxee/unified) |
+
+## The sounds
+
+These files are recordings from a sound library that plenarius has a licence for:
+
+`uwf_ball.wav`, `uwf_bub1.wav`, `uwf_bub2.wav`, `uwf_bub3.wav`, `uwf_dive.wav`, `uwf_duck.wav`, `uwf_feet.wav`, `uwf_leap.wav`,
+`uwf_plunge.wav`, `uwf_rise.wav`, `uwf_stroke.wav`, `uwf_top.wav`, `uwf_under.bmu`
+
+They are in `fx/sounds` and in the hak. They are **not** under the MIT licence.
+
+- You may pass them on as a part of this project, and play them in your module with it.
+- You may **not** sell them.
+- You may **not** pass them on as sounds by themselves, or in a collection of sounds.
+
+If that does not suit you, put other files with the same names in their place. Nothing else depends on them.
 
 Made with [neverwinter.nim](https://github.com/niv/neverwinter.nim) by niv, NWNX:EE by its many authors, and cleanmodels.
 

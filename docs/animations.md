@@ -28,6 +28,27 @@ A phenotype is only a skeleton. Your own armour, head and cloak go on it, so eve
 
 The fights and spells are worked out from the game's own animations, which the tool reads from your copy of the game.
 
+## The leaps
+
+`anim/leaps` has the ways into the water, 42 animations of the walking body, all made by us. They have nothing to do with the swim bodies.
+
+| Name | What |
+|---|---|
+| `leap_swan` | the dive from a run |
+| `leap_dive` | the dive from standing |
+| `leap_race` | a flat dive from a low bank |
+| `leap_ball` | the cannonball |
+| `leap_pole` | feet first, stiff |
+| `leap_flail` | feet first, arms and legs waving |
+| `leap_hop` | a small hop from a low bank |
+
+Each has a second one, `..._lp`, that holds its last pose until the water. Each comes three times: as it is for humans and elves (and half-elves),
+with `_O` for half-orcs and `_S` for dwarves, gnomes and halflings. If you make your own, keep the clock: the feet leave the ground 0.35 seconds after
+the start (0.6 in `leap_dive`), and the last pose is reached 0.95 seconds after that. The first one holds that pose for two seconds more.
+
+`anim/leaps.py` puts them into one model, `uw_leaps`, on the bones of the game's own animation models. How the game finds it is told in
+[install.md](install.md#if-you-have-an-a_ba_custommdl).
+
 ## Make them again, or your own
 
     python3 anim/gen.py out            # all twelve
