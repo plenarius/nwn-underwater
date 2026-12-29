@@ -792,6 +792,8 @@ void Uw_Tick(int i, float t, int nClock)
     {
         SetLocalInt(p, "uw_in", TRUE);
         Mark_Clear(p);
+        if (!nFly)
+            High_Unlay(p);
         vector v = GetPosition(p);
         Uw_S(p, "x", v.x);
         Uw_S(p, "y", v.y);

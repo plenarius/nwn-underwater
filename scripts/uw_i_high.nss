@@ -269,16 +269,16 @@ int High_Edge(object p, float fWay, float fFar)
 }
 
 /// Lays the rail before it is needed: where p, going on this way, comes to an edge within a second or so.
-void High_Ahead(object p, float dt, float h)
+void High_Ahead(object p, float dt)
 {
     Uw_S(p, "raila", Uw_F(p, "raila") + dt);
     if (High_Edge(p, GetFacing(p), 9.0))
     {
-        // A runner leaps from a stride before it.
+        // A runner leaps from a stride before it. The same for a walker still on the way: a rail that follows the speed is laid
+        // again and again, more new objects than a client keeps up with.
         vector e = GetPositionFromLocation(GetLocalLocation(p, "uw_brink")), v = GetPosition(p);
-        float d = VectorMagnitude(Vector(e.x - v.x, e.y - v.y)), f = High_Stride(p) + h * 0.05;
-        if (h > UW_HIGH_FAST)
-            e = d < f ? v : e - AngleToVector(GetFacing(p)) * f;
+        float d = VectorMagnitude(Vector(e.x - v.x, e.y - v.y)), f = High_Stride(p) + 0.2;
+        e = d < f ? v : e - AngleToVector(GetFacing(p)) * f;
         High_Lay(p, e);
         Uw_S(p, "railt", 0.0);
     }
@@ -585,12 +585,14 @@ void High_Watch(object p, float dt)
         return;
     }
     vector v = GetPosition(p);
-    float x = v.x - Uw_F(p, "wx"), y = v.y - Uw_F(p, "wy"), h = sqrt(x * x + y * y) / dt;
+    float x = v.x - Uw_F(p, "wx"), y = v.y - Uw_F(p, "wy"), h = Uw_F(p, "wh");
+    h += (sqrt(x * x + y * y) / dt - h) * 0.35; // the server hears where a runner is by fits and starts
     int bAhead = High_Forward(p, x, y, h);
     Uw_S(p, "wx", v.x);
     Uw_S(p, "wy", v.y);
+    Uw_S(p, "wh", h);
     Mark_Watch(p);
-    High_Ahead(p, dt, h);
+    High_Ahead(p, dt);
     // On the run: from here the last stride takes them to the edge.
     if (h > UW_HIGH_FAST && bAhead && GetLocalInt(p, "uw_rails") && Uw_F(p, "railt") == 0.0 &&
         Uw_F(p, "raila") >= UW_HIGH_HEAD && !GetIsInCombat(p) && !GetIsDead(p))
