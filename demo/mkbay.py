@@ -56,7 +56,8 @@ def tile(i, j):
     c = np.array([i * 10 + 5, j * 10 + 5, 0]); V = np.stack([X, Y, Z], 1) - c
     q = np.arange(len(X)).reshape(ny, nx); a, b, d, f = q[:-1, :-1].ravel(), q[:-1, 1:].ravel(), q[1:, 1:].ravel(), q[1:, :-1].ravel()
     turn = np.abs(Z[a] - Z[d]) > np.abs(Z[b] - Z[f]); F = np.where(np.repeat(turn, 2)[:, None], np.stack([np.stack([a, b, f], 1), np.stack([b, d, f], 1)], 1).reshape(-1, 3), np.stack([np.stack([a, b, d], 1), np.stack([a, d, f], 1)], 1).reshape(-1, 3))
-    mid = lambda A: A[F].mean(1); k = np.maximum(rock(mid(X), mid(Y)), (np.abs(ledges(X, Y)[0] - Z) < .01)[F].sum(1) > 1); kind = np.where(k > .45, 2, np.where(mid(Z) < BOTTOM + .5, 1, np.where(mid(Z) < TOP - .3, 3, 0)))
+    on = np.abs(ledges(X, Y)[0] - Z) < .01                       # a ledge's rock by whole squares, or its foot is a saw's edge
+    mid = lambda A: A[F].mean(1); k = np.maximum(rock(mid(X), mid(Y)), np.repeat(on[a] | on[b] | on[d] | on[f], 2)); kind = np.where(k > .45, 2, np.where(mid(Z) < BOTTOM + .5, 1, np.where(mid(Z) < TOP - .3, 3, 0)))
     T = np.stack([X / 5, Y / 5, X * 0], 1); TS = np.stack([X / 5, (Z - BOTTOM) / (TOP - BOTTOM), X * 0], 1); TR = np.stack([(X + Z * .6) / 6, (Y + Z) / 6, X * 0], 1)
     L = [f'newmodel {name}', f'setsupermodel {name} NULL', 'classification TILE', 'setanimationscale 1', f'beginmodelgeom {name}', f'node dummy {name}', '  parent NULL', 'endnode']
     for n, (part, tex, t) in enumerate((('sand', SAND, T), ('floor', FLOOR, T), ('rock', ROCK, TR), ('shore', SHORE, TS))):

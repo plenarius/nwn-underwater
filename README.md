@@ -23,12 +23,12 @@ You need the game and a server with NWNX:EE. Get `nwn-underwater.zip` from the r
 1. Copy `hak/*.hak` to the `hak` folder and `modules/underwater-demo.mod` to the `modules` folder, on the server and on your
    own machine (the folder is `Documents/Neverwinter Nights`, on Linux `~/.local/share/Neverwinter Nights`).
 2. Start the server with the module `underwater-demo` and these NWNX plugins on: Core, Events, Creature, Damage, Object,
-   Visibility, Tweaks. With
+   Visibility, Player, Tweaks. With
    the usual Docker image that is:
 
        docker run --rm -p 5121:5121/udp -v /path/to/home:/nwn/home \
          -e NWN_MODULE=underwater-demo -e NWNX_CORE_SKIP_ALL=1 -e NWNX_CORE_SKIP=n -e NWNX_EVENTS_SKIP=n \
-         -e NWNX_CREATURE_SKIP=n -e NWNX_DAMAGE_SKIP=n -e NWNX_OBJECT_SKIP=n -e NWNX_VISIBILITY_SKIP=n \
+         -e NWNX_CREATURE_SKIP=n -e NWNX_DAMAGE_SKIP=n -e NWNX_OBJECT_SKIP=n -e NWNX_VISIBILITY_SKIP=n -e NWNX_PLAYER_SKIP=n \
          -e NWNX_TWEAKS_SKIP=n nwnxee/unified
 
    The server's log says `nwn-underwater: ready`.

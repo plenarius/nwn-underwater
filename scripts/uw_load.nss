@@ -60,6 +60,7 @@ string Missing()
     s += NWNX_Core_PluginExists("NWNX_Damage") ? "" : " NWNX_Damage";
     s += NWNX_Core_PluginExists("NWNX_Object") ? "" : " NWNX_Object";
     s += NWNX_Core_PluginExists("NWNX_Visibility") ? "" : " NWNX_Visibility";
+    s += NWNX_Core_PluginExists("NWNX_Player") ? "" : " NWNX_Player";
     return s == "" ? "" : "the NWNX plugin(s)" + s;
 }
 

@@ -6,6 +6,7 @@
 /// place get that place's height. Rows and models: fx/mkfx.py.
 
 #include "uw_c_config"
+#include "nwnx_player"
 const int UW_FX_SPLASH_SMALL = 0;
 const int UW_FX_SPLASH_LARGE = 1;
 const int UW_FX_SURFACE = 2;
@@ -43,7 +44,18 @@ void UwFx_Diver(object p, float fDepth, float fUp, int nRow)
     UwFx_At(GetArea(p), v.x + f * cos(a), v.y + f * sin(a), Uw_Z(p) + fDepth - 0.45 + fUp, nRow);
 }
 
-void UwFx_Sound(object o, string s) { AssignCommand(o, PlaySound(s)); }
+/// s from o, to everyone near enough to hear it. Not PlaySound: that waits in o's queue, so a swimmer's sounds came only
+/// when they stopped.
+void UwFx_Sound(object o, string s)
+{
+    object oArea = GetArea(o), p = GetFirstPC();
+    while (GetIsObjectValid(p))
+    {
+        if (GetArea(p) == oArea && GetDistanceBetween(p, o) < 40.0)
+            NWNX_Player_PlaySound(p, s, o);
+        p = GetNextPC();
+    }
+}
 
 /// Where o's feet are drawn.
 float UwFx_Feet(object o) { return GetPosition(o).z + GetObjectVisualTransform(o, OBJECT_VISUAL_TRANSFORM_TRANSLATE_Z, TRUE); }

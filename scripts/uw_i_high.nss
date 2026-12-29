@@ -525,6 +525,7 @@ void High_In(object p, float t)
     float fLean = High_Lean(GetLocalString(p, "uw_way")), n2 = Uw_F(p, "f2"), z = Uw_Lift(p, -UW_HIGH_IN - UW_HIGH_SINK, Vector()) + UW_BELLY * (1.0 - cos(fLean));
     SetLocalString(p, "uw_pose", fLean > 60.0 ? "down" : fLean > 0.0 ? "swim" : "tread");
     SetLocalInt(p, "uw_fly", 5);
+    High_Hold(p, FALSE); // held any longer, someone who holds the key lies there stiff: the client starts nothing new
     SetObjectVisualTransform(p, OBJECT_VISUAL_TRANSFORM_TRANSLATE_Y, 0.001);
     // A new body stands for a moment before it takes up its pose: from turned over it goes to the lean in that time.
     int bOver = fLean > 0.0;

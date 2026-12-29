@@ -2,7 +2,7 @@
 
 ## What you need
 
-- A server with NWNX:EE, and these plugins on: Core, Events, Creature, Damage, Object, Visibility, Tweaks. The usual setting is
+- A server with NWNX:EE, and these plugins on: Core, Events, Creature, Damage, Object, Visibility, Player, Tweaks. The usual setting is
   `NWNX_<PLUGIN>_SKIP=n`.
 - Better: NWNX with our two patches. See [nwnx.md](nwnx.md).
 - Python 3 with numpy, if you have 2DA files of your own or want your own diving area (you will). The tools read the game's own
