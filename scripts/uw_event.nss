@@ -13,8 +13,15 @@ void Walk(object p)
     vector w = Vector(StringToFloat(NWNX_Events_GetEventData("POS_X")), StringToFloat(NWNX_Events_GetEventData("POS_Y")),
                       StringToFloat(NWNX_Events_GetEventData("POS_Z")));
     vector v = GetPosition(p);
-    if (!Uw_OnWater(p) || GetSurfaceMaterial(Location(oArea, w, 0.0)) != UW_WATER)
+    if (GetLocalInt(p, "uw_fly"))
+    {
+        NWNX_Events_SkipEvent();
         return;
+    }
+    if (GetSurfaceMaterial(Location(oArea, w, 0.0)) != UW_WATER)
+        return;
+    if (!Uw_OnWater(p))
+        return; // from a ledge the client sends no click on the water: diving in is for the keys
     float fNear = sqrt((w.x - v.x) * (w.x - v.x) + (w.y - v.y) * (w.y - v.y));
     if (GetCurrentAction(p) == ACTION_ATTACKOBJECT && fNear < 0.8)
     {
@@ -56,7 +63,7 @@ void main()
         SetLocalInt(GetModule(), "uw_drive", TRUE);
         SetLocalInt(o, "uw_keys", n);
         // In the water Q and E are down and up: no step to the side.
-        if (n & (UW_KEY_DOWN | UW_KEY_UP) && GetLocalInt(o, "uw_in"))
+        if (GetLocalInt(o, "uw_fly") || (n & (UW_KEY_DOWN | UW_KEY_UP) && GetLocalInt(o, "uw_in")))
             NWNX_Events_SkipEvent();
     }
     else if (s == UW_EV_ATTACK)
@@ -77,6 +84,12 @@ void main()
         // Or the character is saved sunk, and with the swim body.
         Uw_Clear(o);
         Uw_Body(o, FALSE);
+        Uw_Cloak(o, FALSE);
+        object oCloak = GetItemInSlot(INVENTORY_SLOT_CLOAK, o);
+        if (GetLocalInt(oCloak, "uw_flip"))
+            Uw_CloakBack(oCloak);
+        Mark_Clear(o);
+        High_Unlay(o);
         DeleteLocalInt(o, "uw_run");
     }
 }

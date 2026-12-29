@@ -18,6 +18,17 @@ def rock(x, y):
     e = noise(x, y, 6, 3) * 7 + noise(x, y, 2.4, 4) * 2; k = np.maximum(ease(9 + e - x, 0, 6), ease(x - 71 + e, 0, 6)) * (1 - ease(y + e, 44, 58))
     for a, b, h, r in MOUNDS: k = np.maximum(k, ease(r * 1.25 + e * .25 - np.hypot(x - a, y - b), 0, r * .7))
     return k
+# Two tongues of rock to leap from, reached from the beach: x of the middle, height of the top. Half the width, and where they end.
+# The ends lie on lines that the drawn ground and the walkmesh share, or feet would be off the ground there.
+LEDGES, WIDE, END = [(52.5, 5.0), (30.0, 1.3)], 2.5, 40.0
+def ledges(x, y):
+    """The tongues' height at a place (far below where there is none), and whether it is their top."""
+    x, y = np.asarray(x, float), np.asarray(y, float); z, top = np.full(x.shape, -99.0), np.zeros(x.shape, bool)
+    for a, t in LEDGES:
+        crest = 1 + (t - 1) * np.clip((y - 10) / 22, 0, 1); side = np.maximum(np.abs(x - a) - WIDE, 0); on = (side < .01) & (y > 9.9) & (y < END + .01)
+        rough = noise(x, y, 2.2, 9) * 1.3 + noise(x, y, 5, 10); skirt = crest - .5 - (1.5 + rough) * side - 5.5 * np.maximum(y - END, 0)
+        z = np.maximum(z, np.where(on, crest, np.where(y > 9.9, skirt, -99))); top |= on
+    return z, top
 def ground(x, y):
     x, y = np.asarray(x, float), np.asarray(y, float); d = y - shore(x)
     h = np.where(d < 0, 2.2 * (1 - np.exp(d * .055)) + noise(x, y, 9, 1) * .5 * ease(-d, 1, 8),
@@ -26,7 +37,7 @@ def ground(x, y):
     e = noise(x, y, 6, 3) * 7 + noise(x, y, 2.4, 4) * 2; k = np.maximum(ease(9 + e - x, 0, 6), ease(x - 71 + e, 0, 6)) * (1 - ease(y + e, 44, 58))
     rough = noise(x, y, 4, 7) * 1.8 + noise(x, y, 1.7, 8) * .8; h = h * (1 - k) + (3.4 + rough * 1.3) * k + np.minimum(h, 0) * k * .35
     for a, b, t, r in MOUNDS: h += t * ease(r * 1.25 + e * .25 - np.hypot(x - a, y - b), 0, r) * (1 + rough * .18)
-    return h
+    return np.maximum(h, ledges(x, y)[0])
 def bed(x, y): return float(ground(x, y))
 
 # --- the tiles -------------------------------------------------------------------------------------------------------
@@ -45,7 +56,7 @@ def tile(i, j):
     c = np.array([i * 10 + 5, j * 10 + 5, 0]); V = np.stack([X, Y, Z], 1) - c
     q = np.arange(len(X)).reshape(ny, nx); a, b, d, f = q[:-1, :-1].ravel(), q[:-1, 1:].ravel(), q[1:, 1:].ravel(), q[1:, :-1].ravel()
     turn = np.abs(Z[a] - Z[d]) > np.abs(Z[b] - Z[f]); F = np.where(np.repeat(turn, 2)[:, None], np.stack([np.stack([a, b, f], 1), np.stack([b, d, f], 1)], 1).reshape(-1, 3), np.stack([np.stack([a, b, d], 1), np.stack([a, d, f], 1)], 1).reshape(-1, 3))
-    mid = lambda A: A[F].mean(1); k = rock(mid(X), mid(Y)); kind = np.where(k > .45, 2, np.where(mid(Z) < BOTTOM + .5, 1, np.where(mid(Z) < TOP - .3, 3, 0)))
+    mid = lambda A: A[F].mean(1); k = np.maximum(rock(mid(X), mid(Y)), ledges(mid(X), mid(Y))[0] > mid(Z) - .3); kind = np.where(k > .45, 2, np.where(mid(Z) < BOTTOM + .5, 1, np.where(mid(Z) < TOP - .3, 3, 0)))
     T = np.stack([X / 5, Y / 5, X * 0], 1); TS = np.stack([X / 5, (Z - BOTTOM) / (TOP - BOTTOM), X * 0], 1); TR = np.stack([(X + Z * .6) / 6, (Y + Z) / 6, X * 0], 1)
     L = [f'newmodel {name}', f'setsupermodel {name} NULL', 'classification TILE', 'setanimationscale 1', f'beginmodelgeom {name}', f'node dummy {name}', '  parent NULL', 'endnode']
     for n, (part, tex, t) in enumerate((('sand', SAND, T), ('floor', FLOOR, T), ('rock', ROCK, TR), ('shore', SHORE, TS))):
@@ -61,7 +72,9 @@ def tile(i, j):
         for x in range(8):
             q = y * 9 + x
             for t in ((q, q+1, q+10), (q, q+10, q+9)):
-                z = Z[list(t)]; k = float(rock(X[list(t)].mean(), Y[list(t)].mean())); WF.append(t); M.append(17 if z.max() < WADE + .15 else 7 if k > .45 else 6 if z.min() < 0 else 20)
+                z, i3 = Z[list(t)], list(t); k = float(rock(X[i3].mean(), Y[i3].mean())); up, top = ledges(X[i3], Y[i3]); WF.append(t)
+                side = not top.all() and (up > z - .1).any() and (Y[i3].max() > 22 or np.ptp(z) > .8) # nobody climbs their sides
+                M.append(4 if top.all() else 7 if side and z.max() > WADE + .15 else 17 if z.max() < WADE + .15 else 7 if k > .45 else 6 if z.min() < 0 else 20)
     node = uwlib.walk_node(f'{name}_wg', name, WV, WF, M)
     open(f'{OUT}/{name}.mdl', 'w').write('\n'.join(L + node + [f'endmodelgeom {name}', f'donemodel {name}', '']))
     open(f'{OUT}/{name}.wok', 'w').write('\n'.join(['#MAXWALKMESH ASCII', f'beginwalkmeshgeom {name}', *node, f'endwalkmeshgeom {name}', '']))
@@ -106,15 +119,15 @@ if __name__ == '__main__':
     put(ROW['uw_chest'], 38.8, 55.5, bed(38.8, 55.5) - .1, 200, name='Sea chest')
     put(ROW['uw_clam'], 33.6, 52.4, bed(33.6, 52.4) - .1, 250, name='Clam')
     # Kelp stands in groves, with open water between.
-    for cx, cy, n in ((24, 47, 9), (18, 52, 6), (56, 44, 8), (60, 56, 6), (27, 70, 6), (54, 80, 8), (22, 78, 6), (38, 84, 6), (66, 64, 5), (40, 45, 4)):
+    for cx, cy, n in ((24, 47, 9), (18, 52, 6), (61, 43, 8), (60, 56, 6), (27, 70, 6), (54, 80, 8), (22, 78, 6), (38, 84, 6), (66, 64, 5), (40, 45, 4)):
         for _ in range(n):
             m, h = G.choice((('uw_kelp1', 3.5), ('uw_kelp2', 3.5), ('uw_kelp3', 2.55))); x, y = cx + G.gauss(0, 1.7), cy + G.gauss(0, 1.7); s = min(G.uniform(.9, 1.6), (-.5 - bed(x, y)) / h)
             if s > .4: put(ROW[m], x, y, bed(x, y) - .1, tag='uw_weed', name='Kelp', scale=round(s, 2), tall=h * s)
     for cx, cy, n in ((22, 58, 4), (58, 72, 5), (62, 50, 3), (30, 82, 4), (15, 71, 3), (36, 50, 3), (50, 74, 4), (45, 88, 3)):
         for _ in range(n): x, y = cx + G.gauss(0, 2.5), cy + G.gauss(0, 2.5); put(ROW[f'uw_rock{G.randint(1, 5)}'], x, y, bed(x, y) - .15, name='Rock', scale=round(G.uniform(.5, 1.3), 2))
-    for x, y in ((30, 36), (44, 38), (50, 47), (35, 60), (47, 58), (26, 63)): put(ROW['uw_star'], x, y, bed(x, y) - .02, name='Starfish', scale=.28)
+    for x, y in ((36, 37), (44, 38), (50, 47), (35, 60), (47, 58), (26, 63)): put(ROW['uw_star'], x, y, bed(x, y) - .02, name='Starfish', scale=.28)
     # On the beach: the game's own.
-    for row, x, y in ((362, 14, 9), (363, 25, 6), (362, 58, 7), (363, 66, 10), (362, 47, 4), (364, 33, 17), (402, 38, 21), (403, 43, 20.5), (404, 29, 21.5), (402, 52, 21)): put(row, x, y, name='Beach', Static=f('byte', 1))
+    for row, x, y in ((362, 14, 9), (363, 25, 6), (362, 58, 7), (363, 66, 10), (362, 47, 4), (364, 33, 17), (402, 38, 21), (403, 43, 20.5), (404, 23, 20), (402, 61, 20)): put(row, x, y, name='Beach', Static=f('byte', 1))
     ways = []
     def way(tag, x, y, depth, name, **v):
         w = {'__struct_id': 5, 'Appearance': f('byte', 1), 'LinkedTo': f('cexostring', ''), 'TemplateResRef': f('resref', 'nw_waypoint001'), 'Tag': f('cexostring', tag), 'LocalizedName': text(name), 'Description': text(''), 'HasMapNote': f('byte', 0), 'MapNote': text(''), 'MapNoteEnabled': f('byte', 0),

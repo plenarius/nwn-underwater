@@ -28,6 +28,7 @@ const int UW_KEY_UP = 8;         // strafe right: E
 const int UW_WATER = 24;         // surfacemat.2da: the swim floor
 const int UW_BODY = 45;          // phenotype.2da: the swim body, and the one for the large phenotype. The number is also
 const int UW_BODY_LARGE = 87;    //   part of the body models' names (pmh45.mdl), so these two are not easily changed
+const int UW_MARK_FIRST = 16521; // placeables.2da: two rows from here, the feet and the ring that show an edge to dive from
 const int UW_FX_FIRST = 9960;    // visualeffects.2da: ten rows from here
 const int UW_THING_FIRST = 16500; // placeables.2da: the three shoals are the first three
 const int UW_AUDIO = 8;          // AUDIOSTREAM_IDENTIFIER_8: the hush of the deep
