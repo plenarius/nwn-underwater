@@ -18,6 +18,7 @@ const float UW_SLOPE = 40.0;     // an angled dive, degrees under level
 const float UW_WEIGHT = 0.45;    // seconds for the speed to come most of the way to what is asked
 const float UW_BRAKE = 0.45;     // seconds left to the surface or the bed at any moment of slowing down
 const float UW_SINK = 0.7;       // a dead body to the bed, metres a second
+const float UW_LAID = 0.15;      // the settled dead pose holds the back this far over the feet's place
 
 // --- the keys, as the client's drive flags --------------------------------------------------------------------------
 const int UW_KEY_DOWN = 4;       // strafe left: Q

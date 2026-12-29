@@ -46,8 +46,9 @@ float Uw_Bed(object oArea, float x, float y)
 {
     int nCols = GetLocalInt(oArea, "uw_cols"), nRows = GetLocalInt(oArea, "uw_rows");
     float fCell = GetLocalFloat(oArea, "uw_cell"), z = GetLocalFloat(oArea, "uw_surface");
-    if (fCell <= 0.0 || x < 0.0 || y < 0.0 || x >= nCols * fCell || y >= nRows * fCell)
+    if (fCell <= 0.0)
         return 99.0;
+    // Past the area's edge the bed goes on as it was there: land would send whoever swims at the edge up.
     float u = Uw_Mid(x / fCell - 0.5, 0.0, nCols - 1.001), v = Uw_Mid(y / fCell - 0.5, 0.0, nRows - 1.001);
     int i = FloatToInt(u), j = FloatToInt(v);
     u -= i;
@@ -138,16 +139,22 @@ vector Uw_Lead(object p, float f, float t, vector vWay)
     return Vector(w.x - v.x, w.y - v.y);
 }
 
+/// The floor at a place, or at the area's edge next to it: past the edge the engine answers with a height of its own.
+float Uw_Ground(object oArea, vector v)
+{
+    return GetGroundHeight(Location(oArea, Vector(Uw_Mid(v.x, 0.0, GetAreaSize(AREA_WIDTH, oArea) * 10.0 - 0.01), Uw_Mid(v.y, 0.0, GetAreaSize(AREA_HEIGHT, oArea) * 10.0 - 0.01), v.z), 0.0));
+}
+
 /// What lifts o from the floor under it to a depth. vLead: the way it goes in the time meant.
 float Uw_Lift(object o, float fDepth, vector vLead)
 {
     vector v = GetPosition(o);
     if (vLead.x != 0.0 || vLead.y != 0.0)
     {
-        float z = GetGroundHeight(Location(GetArea(o), v + vLead, 0.0));
+        float z = Uw_Ground(GetArea(o), v + vLead);
         v.z = fabs(z - v.z) < 2.0 ? z : v.z;
     }
-    // At the surface a tall swimmer lies deeper, or the water would reach only their waist (Uw_Think).
+    // At the surface a swimmer lies a little deeper, for the water to reach their neck (Uw_Think).
     return Uw_Z(o) - UW_NECK - v.z + fDepth - (fDepth > -0.7 ? Uw_F(o, "sink") * (1.0 + (fDepth < 0.0 ? fDepth : 0.0) / 0.7) : 0.0);
 }
 
@@ -312,10 +319,21 @@ void Uw_Ashore(object p, float fLift)
 void Uw_Rest(object p)
 {
     if (GetLocalInt(p, "uw_dead"))
-        Uw_Settle(p, Uw_Lift(p, Uw_F(p, "d"), Vector()), 0.0, 0.0);
+    {
+        SetObjectVisualTransform(p, OBJECT_VISUAL_TRANSFORM_ANIMATION_SPEED, 1.0);
+        Uw_Settle(p, Uw_Lift(p, Uw_F(p, "d"), Vector()) - UW_LAID, Uw_F(p, "l"), Uw_F(p, "r"));
+    }
 }
 
-/// A dead diver sinks to the bed on one long glide; returns the time until the next look. The dead bodies settle on
+/// How steeply the bed rises along a direction, in degrees.
+float Uw_Slope(object p, float fWay)
+{
+    vector v = GetPosition(p), w = AngleToVector(fWay) * 0.6;
+    float a = Uw_Bed(GetArea(p), v.x - w.x, v.y - w.y), b = Uw_Bed(GetArea(p), v.x + w.x, v.y + w.y);
+    return a > Uw_Z(p) || b > Uw_Z(p) ? 0.0 : Uw_Mid(atan((b - a) / 1.2), -35.0, 35.0);
+}
+
+/// A dead diver sinks to the bed on one long glide, to lie along its slope; returns the time until the next look. The dead bodies settle on
 /// their backs by themselves once the feet are down.
 float Uw_Dead(object p, float dt, float t)
 {
@@ -332,13 +350,16 @@ float Uw_Dead(object p, float dt, float t)
         UwPose_Set(p, "none");
         Uw_Rate(p, 1.0);
         Uw_S(p, "m", 1.0);
-        float n = (d - fBed) / UW_SINK, l = Uw_F(p, "l");
-        SetObjectVisualTransform(p, OBJECT_VISUAL_TRANSFORM_ANIMATION_SPEED, 1.0);
-        Uw_Lerp(p, OBJECT_VISUAL_TRANSFORM_ROTATE_Y, -l, 0.0, 0.8);
-        Uw_Lerp(p, OBJECT_VISUAL_TRANSFORM_ROTATE_Z, Uw_F(p, "r"), 0.0, 0.8);
-        Uw_Lerp(p, OBJECT_VISUAL_TRANSFORM_TRANSLATE_Z, Uw_Lift(p, d, Vector()) + UW_BELLY * (1.0 - cos(l)), Uw_Lift(p, fBed, Vector()), n < 0.8 ? 0.8 : n);
-        Uw_S(p, "l", 0.0);
-        Uw_S(p, "r", 0.0);
+        float n = (d - fBed) / UW_SINK, l = Uw_F(p, "l"), fLean = -Uw_Slope(p, GetFacing(p)), fRoll = Uw_Slope(p, GetFacing(p) + 90.0);
+        n = n < 0.8 ? 0.8 : n;
+        SetObjectVisualTransform(p, OBJECT_VISUAL_TRANSFORM_ANIMATION_SPEED, 3.0); // the pose takes 12 s to settle
+        Uw_Lerp(p, OBJECT_VISUAL_TRANSFORM_ROTATE_Y, -l, -fLean, n);
+        Uw_Lerp(p, OBJECT_VISUAL_TRANSFORM_ROTATE_Z, Uw_F(p, "r"), fRoll, n);
+        Uw_Lerp(p, OBJECT_VISUAL_TRANSFORM_TRANSLATE_Z, Uw_Lift(p, d, Vector()) + UW_BELLY * (1.0 - cos(l)), Uw_Lift(p, fBed, Vector()) - UW_LAID, n);
+        Uw_S(p, "l", fLean);
+        Uw_S(p, "r", fRoll);
+        if (d <= fBed)
+            DelayCommand(4.0, Uw_Rest(p));
     }
     if (d > fBed && d - UW_SINK * dt <= fBed)
         DelayCommand(3.0, Uw_Rest(p)); // a slow client is still drawing the sinking
@@ -463,7 +484,7 @@ void Uw_Think(object p, float dt, float t)
     Uw_S(p, "vx", x);
     Uw_S(p, "vy", y);
     int nKeys = Uw_Keys(p, x, y, h, t);
-    SetLocalInt(p, "uw_ramp", h > 0.5 && fabs(GetGroundHeight(Location(oArea, v + Vector(x, y) * 0.2, 0.0)) - v.z) > 0.08);
+    SetLocalInt(p, "uw_ramp", h > 0.5 && fabs(Uw_Ground(oArea, v + Vector(x, y) * 0.2) - v.z) > 0.08);
     // How much deeper than a small one they lie at the surface: as far as the bed has room, and not all at once.
     float fSink = Uw_F(p, "sink");
     fSink += Uw_Mid(Uw_Mid(Uw_Z(p) - UW_NECK + 0.15 - Uw_Bed(oArea, v.x, v.y), 0.0, Uw_F(p, "tall")) - fSink, -0.05, 0.05);
@@ -585,7 +606,7 @@ void Uw_Tick(int i, float t, int nClock)
     int nNow = GetMicrosecondCounter();
     float dt = Uw_Mid((nNow - nClock) / 1000000.0, 0.005, 0.4);
     t += dt;
-    if (!GetIsObjectValid(oArea) || !Uw_IsArea(oArea) || (GetIsDead(p) && !GetLocalInt(p, "uw_in")))
+    if (!GetIsObjectValid(oArea) || !Uw_IsArea(oArea))
     {
         if (GetIsObjectValid(oArea))
         {
@@ -621,6 +642,32 @@ void Uw_Tick(int i, float t, int nClock)
         DelayCommand(UW_TICK, Uw_Tick(i, t, nNow));
         return;
     }
+    if (!GetLocalInt(p, "uw_in"))
+    {
+        SetLocalInt(p, "uw_in", TRUE);
+        vector v = GetPosition(p);
+        Uw_S(p, "x", v.x);
+        Uw_S(p, "y", v.y);
+        Uw_S(p, "m", 1.0);
+        Uw_S(p, "face", GetFacing(p));
+        Uw_S(p, "h0", StringToFloat(Get2DAString("appearance", "HEIGHT", GetAppearanceType(p))));
+        Uw_S(p, "at", t - UW_TICK);
+        // The swim animations hold every race's neck about this far over UW_NECK, but not the dwarves'.
+        Uw_S(p, "tall", Get2DAString("appearance", "RACE", GetAppearanceType(p)) == "D" ? 0.0 : 0.12);
+        Uw_Body(p, TRUE);
+        // The new body puts the client's camera back to a walker's height: left there until that is over.
+        Uw_S(p, "hold", t + 0.2);
+        // Free to look up from below and down from above. New limits reset the client's height a frame later: only here.
+        SetCameraLimits(p, 1.0, 89.0);
+        // The client looks for walls from the feet, which are under the drawn bed: it would pull the camera in and let it go.
+        SetCameraFlags(p, CAMERA_FLAG_DISABLE_COLLISION);
+        // Down already (logged in so): on the bed at once.
+        if (GetIsDead(p))
+        {
+            float fBed = Uw_Bed(oArea, v.x, v.y) - (Uw_Z(p) - UW_NECK);
+            Uw_S(p, "d", fBed > 0.0 ? 0.0 : fBed);
+        }
+    }
     if (GetIsDead(p))
     {
         if (!GetLocalInt(p, "uw_dead"))
@@ -632,26 +679,7 @@ void Uw_Tick(int i, float t, int nClock)
     if (GetLocalInt(p, "uw_dead")) // raised, perhaps on the way down
     {
         DeleteLocalInt(p, "uw_dead");
-        Uw_Settle(p, Uw_Lift(p, Uw_F(p, "d"), Vector()), 0.0, 0.0);
-    }
-    if (!GetLocalInt(p, "uw_in"))
-    {
-        SetLocalInt(p, "uw_in", TRUE);
-        vector v = GetPosition(p);
-        Uw_S(p, "x", v.x);
-        Uw_S(p, "y", v.y);
-        Uw_S(p, "m", 1.0);
-        Uw_S(p, "face", GetFacing(p));
-        Uw_S(p, "h0", StringToFloat(Get2DAString("appearance", "HEIGHT", GetAppearanceType(p))));
-        Uw_S(p, "at", t - UW_TICK);
-        Uw_S(p, "tall", Uw_Mid((StringToFloat(Get2DAString("appearance", "WALKDIST", GetAppearanceType(p))) - 1.06) * 0.55, 0.0, 0.35));
-        Uw_Body(p, TRUE);
-        // The new body puts the client's camera back to a walker's height: left there until that is over.
-        Uw_S(p, "hold", t + 0.2);
-        // Free to look up from below and down from above. New limits reset the client's height a frame later: only here.
-        SetCameraLimits(p, 1.0, 89.0);
-        // The client looks for walls from the feet, which are under the drawn bed: it would pull the camera in and let it go.
-        SetCameraFlags(p, CAMERA_FLAG_DISABLE_COLLISION);
+        Uw_Settle(p, Uw_Lift(p, Uw_F(p, "d"), Vector()), Uw_F(p, "l"), Uw_F(p, "r"));
     }
     float f = t - Uw_F(p, "at");
     if (f >= UW_TICK)

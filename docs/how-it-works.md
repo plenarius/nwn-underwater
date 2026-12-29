@@ -12,6 +12,27 @@ a ramp and meets the beach. That is why you can walk in.
 Under the walkmesh's floor there is a second floor, the drawn bed. The area keeps its height for each square metre in local variables
 (`uw_bed_0` and on). The script uses it to stop you at the bottom, and to keep the sharks out of the rocks.
 
+At the area's edge both floors are taken to go on as they were. `GetGroundHeight` answers with a height of its own past the edge (-6.00
+in our areas), and the script looks a little ahead of a swimmer: without that, everybody at the edge is thrown up.
+
+## The waterline
+
+At the surface the feet are drawn 0.9 m under it, and 0.12 m deeper for everyone but dwarves. The swim animations hold the neck at about
+the same height for every race and both sexes, so a swimmer's size does not count (`appearance.2da`'s `WALKDIST` misled us there). If you
+use other swim animations, measure their neck and change `UW_NECK` or that number in `Uw_Tick`.
+
+## The dead
+
+A dead diver sinks to the bed and lies along its slope. Three things made them float:
+
+- the dead pose takes 12 seconds to settle, so it is played three times as fast until the body lies;
+- the settled pose holds the back 0.15 m over the feet's place (`UW_LAID`);
+- a level body on a sloping bed has its head over the drop.
+
+`GetIsDead` is true for the dying too, and somebody can log in dead or dying. The script lays them on the bed at once. That a
+character who left while dying goes on dying is up to your own login script: `NWNX_Object_SetCurrentHitPoints` with a number below
+zero does not start it, and leaves them on their feet. Damage does.
+
 ## The keys
 
 The client tells the server which way you move, but not which key you hold. Q and E are steps to the side. NWNX's walk events do not
