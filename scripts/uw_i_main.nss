@@ -862,6 +862,7 @@ void Uw_Start(object p)
         return;
     SetLocalInt(p, "uw_run", Uw_Run());
     DeleteLocalInt(p, "uw_keys");
+    DeleteLocalInt(p, "uw_in"); // newer scripts loaded under a swimmer: in afresh, as their clock starts over
     SetShaderUniformVec(p, Uw_Slot(), Uw_Z(p), 1.0, 0.0, 0.0);
     AssignCommand(p, DelayCommand(0.5, Uw_Tick(0, 1.0, GetMicrosecondCounter())));
 }
