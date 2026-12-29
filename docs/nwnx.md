@@ -11,7 +11,8 @@ Three small patches for [NWNX:EE](https://github.com/nwnxee/unified), in `nwnx/`
 The two for Tweaks are on by default. `NWNX_TWEAKS_FIX_VISUAL_TRANSFORM_LERP_PROGRESS=false` and
 `NWNX_TWEAKS_KEEP_CAMERA_HEIGHT=false` turn them off.
 
-The first two are offered to NWNX itself: [#1954](https://github.com/nwnxee/unified/pull/1954) and [#1955](https://github.com/nwnxee/unified/pull/1955).
+All three are offered to NWNX itself: [#1954](https://github.com/nwnxee/unified/pull/1954), [#1955](https://github.com/nwnxee/unified/pull/1955) and
+[#1956](https://github.com/nwnxee/unified/pull/1956).
 
 ## Ready-built
 
