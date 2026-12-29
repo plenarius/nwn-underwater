@@ -12,7 +12,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import uwlib
 from uwlib import Mdl, Tileset, num
-SWIM, NECK, BANK = 24, 0.9, 1                       # scripts/uw_c_config.nss has the same two
+SWIM, NECK, BANK, CLOSED = 24, 0.9, 1, 7                     # scripts/uw_c_config.nss has the same two
 
 def args():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -64,6 +64,30 @@ def slope_out(t, walks, out=.35):
             if k > 1e-9: P[f] += g * min((want - area) / k, .5 / np.sqrt(k)); moved = True
         if not moved: break
 
+def inside(T, p, eps=1e-6):
+    """Whether the point is in one of the triangles, seen from above."""
+    c = np.stack([(T[:, (k+1) % 3, 0]-T[:, k, 0]) * (p[1]-T[:, k, 1]) - (T[:, (k+1) % 3, 1]-T[:, k, 1]) * (p[0]-T[:, k, 0]) for k in range(3)]); return bool(((c > eps).all(0) | (c < -eps).all(0)).any())
+
+def lip(V, F, M):
+    """A narrow strip nobody may walk on along each open edge of the water, such as the gap at a pier. Without it a player who brushes
+    the edge is drawn nine metres up: the game has no ground there to stand them on."""
+    V = [tuple(map(float, v)) for v in V]; F = [tuple(map(int, f)) for f in F]; M = list(M); T = np.array(V)[np.array(F)][..., :2]; count = {}
+    for f in F:
+        for k in range(3): e = tuple(sorted((f[k], f[(k+1) % 3]))); count[e] = count.get(e, 0) + 1
+    for f, m in list(zip(F, M)):
+        if m not in (SWIM, BANK): continue
+        for k in range(3):
+            i, j = f[k], f[(k+1) % 3]; A, B, C = (np.array(V[q]) for q in (i, j, f[(k+2) % 3])); d = (B - A)[:2]; size = np.hypot(*d)
+            if count[tuple(sorted((i, j)))] > 1 or size < 1e-3 or any(abs(A[q]) > 4.99 and abs(A[q] - B[q]) < 1e-3 for q in (0, 1)): continue
+            out = np.array([d[1], -d[0]]) / size; out *= -1 if out @ (C - A)[:2] > 0 else 1; parts = int(np.ceil(size / .5))
+            for q in range(parts):
+                P = [A + (B - A) * q / parts, A + (B - A) * (q + 1) / parts]
+                wide = next((w for w in (.2, .1, .05) if not any(inside(T, P[0][:2] * (1-u) + P[1][:2] * u + out * x) for u in (.05, .5, .95) for x in (.02, w))), 0)
+                if not wide: continue
+                P += [np.clip(x + [*out * wide, 0], [-5, -5, -99], [5, 5, 99]) for x in P[::-1]]; n = len(V); V += [tuple(map(float, x)) for x in P]
+                up = np.cross((P[1]-P[0])[:2], (P[2]-P[0])[:2]) > 0; F += [(n, n+1, n+2), (n, n+2, n+3)] if up else [(n+2, n+1, n), (n+3, n+2, n)]; M += [CLOSED] * 2
+    return np.array(V), F, M
+
 def drawn(m, water_z, tile):
     """What a tile shows, as (node, world triangles), without its water."""
     for n in m.nodes:
@@ -94,6 +118,11 @@ def main():
             z = t.V[t.F][..., 2]; k = np.flatnonzero(~t.swim & ~np.isin(t.mat, list(walks)) & (z.min(1) > Z - 2.5) & (z.max(1) <= Z + a.bank)); c = t.V[t.F[k]].mean(1)[:, :2]
             t.mat[[i for i, q in zip(k, c) if np.abs(wetp - q).max(1).min() < 2]] = BANK
             slope_out(t, walks)
+            # What still lies under the ground or under a pier is no way in: people would walk about inside it.
+            over = t.V[t.F[np.isin(t.mat, list(walks)) & ~t.swim & (t.mat != BANK)]][..., :2]
+            for i in k:
+                P = t.V[t.F[i]][:, :2]; c = P.mean(0)
+                if t.mat[i] == BANK and len(over) and all(inside(over, q) for q in (c, *(c * .3 + P * .7))): t.mat[i] = CLOSED
 
     # The shore: where swim water meets ground one can walk on. There the floor keeps its height, so that one walks in and out.
     def edges(t, faces):
@@ -150,7 +179,7 @@ def main():
         if not t.swim.any(): continue
         F = [(tuple(int(c) for c in f), (bool(w), int(m))) for f, w, m in zip(t.F, t.swim, t.mat)]; V, F, _ = uwlib.refine(t.V, F, a.edge, pick=lambda g: g[0]); V = np.array(V); wetv = sorted({k for f, g in F if g[0] for k in f}); d = far(V[wetv][:, :2]); keep = np.array([tuple(k) in land for k in key(V[wetv])])
         z = V[wetv][:, 2]; top = np.minimum(z, Z - NECK); V[wetv, 2] = np.where(keep & (d < .3), z, np.minimum(top, (Z - NECK) + (full - Z + NECK) * ease(d)))
-        M = [SWIM if g[0] else g[1] for _, g in F]; F = [f for f, _ in F]; name = f'{a.name}_{n:03d}' if n < 1000 else f'{a.name}_{n:04d}'; m = Mdl(t.mdl); V = t.local(V); i = next(i for i, x in enumerate(m.nodes) if x.type == 'aabb')
+        M = [SWIM if g[0] else g[1] for _, g in F]; F = [f for f, _ in F]; name = f'{a.name}_{n:03d}' if n < 1000 else f'{a.name}_{n:04d}'; m = Mdl(t.mdl); V, F, M = lip(t.local(V), F, M); i = next(i for i, x in enumerate(m.nodes) if x.type == 'aabb')
         for x in m.nodes:
             D = down.get((n, x.name))
             if D is not None and np.any(D):

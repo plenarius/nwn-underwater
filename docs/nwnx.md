@@ -13,7 +13,7 @@ Both are offered to NWNX itself: [#1954](https://github.com/nwnxee/unified/pull/
 
 ## Ready-built
 
-`nwnx-underwater.zip`, beside the release, holds all plugins with both patches in them (build 8193.37, Linux). Use its whole `Binaries` folder.
+`nwnx-underwater.zip`, on the release page, holds all plugins with both patches in them (build 8193.37, Linux). Use its whole `Binaries` folder.
 
 ## Build it yourself
 

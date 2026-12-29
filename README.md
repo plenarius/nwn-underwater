@@ -6,7 +6,8 @@
 
 Swimming and diving for Neverwinter Nights: Enhanced Edition.
 
-Walk into the sea and you swim. Hold Q to go down and E to come up; hold W as well to go at a slope. Under water there is a
+Walk into the sea and you swim. Hold Q to go down and E to come up (the game's keys for a step to the side, if you have
+changed yours); hold W as well to go at a slope. Under water there is a
 lit sea bed, shafts of light, kelp that bends out of your way, shoals that scatter, and sharks that circle, bite and can be
 fought at any depth. Seen from the shore, what lies under the water shows through it.
 
@@ -57,8 +58,8 @@ To build the hak, the demo and the zip from source, see the top of [build.sh](bu
 - In the water the camera stops at nothing. Close to a wreck, a rock or a steep bank it can end up inside.
 - Seen from above, a very big single piece of a model (over 9 metres) is only a dark shape in the water.
 - The shaders are changed copies of those of game version 8193.37. After a game update they may need to be done again.
-- Only the Linux desktop client was tried: with an NVIDIA card, and on a processor drawing with Mesa.
-  Windows, Macs, phones and tablets were not.
+- Played only with the Linux desktop client, on an NVIDIA card. On a Mac with weak Intel graphics the picture was checked
+  and is right, at 26 to 35 frames a second in 1920x1080. Windows, phones and tablets were not tried.
 
 ## Credits and licence
 
