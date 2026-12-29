@@ -13,7 +13,8 @@ const float UW_HIGH_UP = 0.6;   // the spring
 const float UW_HIGH_G = 9.8;
 const float UW_HIGH_SET = 0.6;   // from the start of a leap_* animation to the spring, standing...
 const float UW_HIGH_RUN = 0.35;  // ...and running
-const float UW_HIGH_STOP = 0.2;  // from holding a runner to that: a client whose player still runs drops the animation
+const float UW_HIGH_STOP = 0.3;  // from holding a runner to that: a client whose player still runs drops the animation...
+const float UW_HIGH_STILL = 0.3; // ...so this much longer for one who hasn't stopped by then
 const float UW_HIGH_REST = 0.95; // from the spring to a leap_* animation's last pose
 const float UW_HIGH_FAST = 3.0;  // m/s: faster is a run
 const float UW_HIGH_BARE = 0.6;  // how long before the edge a runner's cloak goes
@@ -370,6 +371,7 @@ void High_Leap(object p, int bRun)
     fWait = bRun ? fSet + UW_HIGH_STOP : fWait > fSet ? fWait : fSet;
     Uw_S(p, "fs", -fWait);
     Uw_S(p, "fset", fSet);
+    Uw_S(p, "fw", bRun ? UW_HIGH_STILL : 0.0);
     // From a low bank they are in well before the end of their way: the ring comes to meet them.
     float fBack, n = High_Up() + High_Down(fDrop);
     if (v.z - Uw_Z(p) < UW_HIGH)
@@ -395,6 +397,20 @@ void High_Frame(object p, float dt, float t)
 {
     float s = Uw_F(p, "fs") + dt, n1 = Uw_F(p, "f1"), n2 = Uw_F(p, "f2"), n = n1 + n2, r = Uw_F(p, "fr"), fDrop = Uw_F(p, "fd"), fo = Uw_F(p, "fo");
     int nPart = GetLocalInt(p, "uw_fly"), bBall = GetLocalString(p, "uw_way") == "ball";
+    if (nPart == 1)
+    {
+        vector v = GetPosition(p);
+        float m = fabs(v.x - Uw_F(p, "wx")) + fabs(v.y - Uw_F(p, "wy")), w = Uw_F(p, "fw");
+        Uw_S(p, "wx", v.x);
+        Uw_S(p, "wy", v.y);
+        m = m > 0.05 ? 0.0 : Uw_F(p, "fm") + dt; // since the server last heard of a step
+        Uw_S(p, "fm", m);
+        if (m < 0.15 && w > 0.0 && s >= -Uw_F(p, "fset"))
+        {
+            Uw_S(p, "fw", w - dt);
+            s -= dt;
+        }
+    }
     Uw_S(p, "fs", s);
     if (nPart == 1 && s >= -Uw_F(p, "fset"))
     {
@@ -586,7 +602,7 @@ void High_Watch(object p, float dt)
     }
     vector v = GetPosition(p);
     float x = v.x - Uw_F(p, "wx"), y = v.y - Uw_F(p, "wy"), h = Uw_F(p, "wh");
-    h += (sqrt(x * x + y * y) / dt - h) * 0.35; // the server hears where a runner is by fits and starts
+    h += (Uw_Mid(sqrt(x * x + y * y) / dt, 0.0, 6.0) - h) * 0.35; // the server hears where a runner is by fits and starts
     int bAhead = High_Forward(p, x, y, h);
     Uw_S(p, "wx", v.x);
     Uw_S(p, "wy", v.y);
@@ -606,7 +622,7 @@ void High_Watch(object p, float dt)
             Uw_Cloak(p, TRUE);
             Uw_S(p, "bare", 0.0);
         }
-        if (d < High_Stride(p) + h * (UW_HIGH_STOP + 0.05))
+        if (d < High_Stride(p) + h * 0.25)
         {
             AssignCommand(p, High_Leap(p, TRUE));
             return;
