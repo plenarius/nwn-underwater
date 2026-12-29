@@ -66,6 +66,10 @@ The one thing the camera must not do is to go into a cliff: from inside a rock n
 much room there is behind the swimmer (`Uw_RoomAt`). Where there is little, the camera comes nearer and looks down from higher up. In open
 water it is left to the player.
 
+Which way the camera looks is always the player's, except in a leap. `SetCameraFacing(-1.0, ...)` with a transition type should keep the
+direction, but the client then takes its own angle, in degrees, for radians and turns to anywhere. Without a transition it does keep it.
+So the script makes the move itself, in small steps (`Uw_Pan`).
+
 ## Leaps
 
 On land the script looks ten times a second for an edge ahead with deep water below (`uw_i_high`). A leap then goes like this:

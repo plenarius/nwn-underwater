@@ -367,6 +367,7 @@ void High_Leap(object p, int bRun)
     // As far behind the way down as the cliff leaves room for: in the rock the client draws nothing.
     float fRoom = Uw_RoomAt(GetArea(p), w, GetFacing(p), Uw_Z(p) + 0.5, 0, 1.7);
     SetCameraFacing(GetFacing(p), 5.5, asin(Uw_Mid(fRoom / 5.5, 0.05, 0.31)), CAMERA_TRANSITION_TYPE_VERY_FAST);
+    Uw_Seen(p, 5.5, asin(Uw_Mid(fRoom / 5.5, 0.05, 0.31)));
     float fWait = UW_HIGH_AGE - Uw_F(p, "raila"), fSet = bStep ? UW_HIGH_RUN : UW_HIGH_SET;
     fWait = bRun ? fSet + UW_HIGH_STOP : fWait > fSet ? fWait : fSet;
     Uw_S(p, "fs", -fWait);
@@ -577,6 +578,7 @@ void High_In(object p, float t)
     // Back behind them only as far as the cliff they came from leaves room for.
     n2 = Uw_Mid(r, 3.5, 6.0);
     SetCameraFacing(GetFacing(p), n2, Uw_Mid(asin(Uw_Mid(r / n2, 0.0, 1.0)), 12.0, 76.0), CAMERA_TRANSITION_TYPE_VERY_FAST);
+    Uw_Seen(p, n2, Uw_Mid(asin(Uw_Mid(r / n2, 0.0, 1.0)), 12.0, 76.0));
     High_Pose(p);
     AssignCommand(p, PlayAnimation(ANIMATION_FIREFORGET_SALUTE)); // starts at once; a new standing pose would wait
     DelayCommand(0.1, High_Pose(p));

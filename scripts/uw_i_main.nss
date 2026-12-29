@@ -222,6 +222,44 @@ float Uw_Room(object p, float fMost)
     return Uw_RoomAt(GetArea(p), GetPosition(p), GetFacing(p), Uw_Z(p) + Uw_F(p, "d") + 1.5, GetLocalInt(p, "uw_turn"), fMost);
 }
 
+/// The camera is fFar away and looks down at fPitch: what Uw_Pan starts from. The server can't ask the client.
+void Uw_Seen(object p, float fFar, float fPitch)
+{
+    SetLocalInt(p, "uw_pan", GetLocalInt(p, "uw_pan") + 1); // ends the pan under way
+    Uw_S(p, "camf", fFar);
+    Uw_S(p, "camp", fPitch);
+}
+
+/// One step of a pan, u of the way. In steps, as the client's own transitions can't keep the direction: for -1.0 they take
+/// the camera's degrees for radians, and turn it to anywhere.
+void Uw_PanStep(object p, int nPan, float f, float fFar, float a, float fPitch, float u, float du)
+{
+    if (!GetIsObjectValid(p) || GetLocalInt(p, "uw_pan") != nPan)
+        return;
+    u = Uw_Mid(u + du, 0.0, 1.0);
+    float e = u * u * (3.0 - 2.0 * u), f2 = f + (fFar - f) * e, a2 = a + (fPitch - a) * e;
+    Uw_S(p, "camf", f2);
+    Uw_S(p, "camp", a2);
+    SetCameraFacing(-1.0, f2, a2);
+    if (u < 1.0)
+        DelayCommand(UW_FRAME, Uw_PanStep(p, nPan, f, fFar, a, fPitch, u, du));
+}
+
+/// Moves p's (OBJECT_SELF's) camera, and leaves the way it looks to them. nSpeed: degrees a second.
+void Uw_Pan(object p, float fFar, float fPitch, int nSpeed)
+{
+    float f = Uw_F(p, "camf"), a = Uw_F(p, "camp");
+    if (f == 0.0) // not known yet
+    {
+        f = fFar;
+        a = fPitch;
+    }
+    float n = fabs(fPitch - a), m = fabs(fFar - f) * 10.0;
+    n = Uw_Mid((n > m ? n : m) / nSpeed, UW_FRAME, 1.5);
+    Uw_Seen(p, f, a);
+    Uw_PanStep(p, GetLocalInt(p, "uw_pan"), f, fFar, a, fPitch, 0.0, UW_FRAME / n);
+}
+
 /// The camera where there is this much room: beside a rock it goes up and looks down, for closer in they would leave the
 /// picture. Under the water it can't go far up.
 void Uw_View(object p, float fRoom, int nSpeed)
@@ -231,7 +269,7 @@ void Uw_View(object p, float fRoom, int nSpeed)
     if (fRoom < fFar * sin(fPitch))
         fPitch = Uw_Mid(asin(Uw_Mid(fRoom / fFar, 0.0, 1.0)), 12.0, fPitch);
     Uw_S(p, "room", fRoom);
-    SetCameraFacing(-1.0, fFar, fPitch, nSpeed);
+    Uw_Pan(p, fFar, fPitch, nSpeed);
 }
 
 void High_Off(object p);
@@ -242,7 +280,7 @@ void Uw_Clear(object p, int bSoft = FALSE)
 {
     // Looking down beside a rock is for the water.
     if (GetLocalInt(p, "uw_look") || (Uw_F(p, "room") > 0.0 && Uw_F(p, "room") < 9.0))
-        SetCameraFacing(-1.0, 8.0, 62.0, CAMERA_TRANSITION_TYPE_MEDIUM);
+        Uw_Pan(p, 8.0, 62.0, CAMERA_TRANSITION_TYPE_MEDIUM);
     Uw_Settle(p, 0.0, 0.0, 0.0);
     SetObjectVisualTransform(p, OBJECT_VISUAL_TRANSFORM_ANIMATION_SPEED, 1.0);
     SetCameraFlags(p);
@@ -793,7 +831,10 @@ void Uw_Tick(int i, float t, int nClock)
         SetLocalInt(p, "uw_in", TRUE);
         Mark_Clear(p);
         if (!nFly)
+        {
             High_Unlay(p);
+            Uw_Seen(p, 0.0, 0.0); // they may have moved it since
+        }
         vector v = GetPosition(p);
         Uw_S(p, "x", v.x);
         Uw_S(p, "y", v.y);
