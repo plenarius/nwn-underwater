@@ -36,7 +36,7 @@ You need the game and a server with NWNX:EE. Get `nwn-underwater.zip` from the r
    two tongues of rock and off its end. The high one is to the right, the low one to the left. Say `ball`, `pole`, `flail` or `dive`
    to choose how you leap.
 
-It works with NWNX as it is. It works *well* with our two small patches to it: see [docs/nwnx.md](docs/nwnx.md). Without them
+It works with NWNX as it is. It works *well* with our three small patches to it: see [docs/nwnx.md](docs/nwnx.md). Without them
 the server can only guess from the way you move which key you hold: you drift to the side, dives start late, and only a running start makes a leap.
 
 ## Put it in your module
