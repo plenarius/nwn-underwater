@@ -77,14 +77,19 @@ On land the script looks ten times a second for an edge ahead with deep water be
 3. A moment after the splash the player is put into the water, out of sight, and the swim body goes on there. Then the dive goes on as any other, with some
    of the fall's speed.
 
+A runner still holds the key at the edge, and a client whose player runs drops any animation it is told to play. So the player's feet are held first,
+and the leap begins when the server hears of no more steps, 0.3 to 0.6 seconds later. They are not turned either, for the same reason: a glide to the
+side brings them to the ring.
+
 The feet at the edge and the ring on the water are placeables that only that player is shown (`uw_i_mark`).
 
 The splash is heard from an invisible object where the player comes down, made at the start of the leap and gone after 12 seconds. The player's own
-place is still up on the edge then, and a client plays no sound of an object it has only just been told of.
+place is still up on the edge then, and a client plays no sound of an object it has only just been told of. All sounds go out through
+`NWNX_Player_PlaySound`, to everyone within 40 metres: the game's own `PlaySound` is an action, and waits until a swimmer stops.
 
 The cloak is taken off for a swim or a leap, because the bones of a cloak know none of these animations, and a client that changes the body
-under a cloak loses it from sight. Ashore it is shown, and once more after 1.5 seconds, for a client that missed it. A runner's goes a little before the edge: a change
-of clothes sets the camera back to its usual height, and in the air that would be a jerk.
+under a cloak loses it from sight. Ashore it is shown, and once more after 1.5 seconds, for a client that missed it. A runner's goes a little
+before the edge: a change of clothes sets the camera back to its usual height, and in the air that would be a jerk.
 
 Without our Events patch the server doesn't know that W is held. Then whoever runs at the edge without having clicked is taken to hold it, and a leap from
 standing is not possible.
