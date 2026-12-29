@@ -7,7 +7,7 @@
 Swimming and diving for Neverwinter Nights: Enhanced Edition.
 
 Walk into the sea and you swim. Hold Q to go down and E to come up (the game's keys for a step to the side, if you have
-changed yours); hold W as well to go at a slope. Under water there is a
+changed yours); hold W as well to go at a slope. Walk and it is a breast stroke, run and it is a dolphin kick. Under water there is a
 lit sea bed, shafts of light, kelp that bends out of your way, shoals that scatter, and sharks that circle, bite and can be
 fought at any depth. Seen from the shore, what lies under the water shows through it.
 

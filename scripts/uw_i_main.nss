@@ -727,7 +727,7 @@ void Uw_Think(object p, float dt, float t)
         DeleteLocalInt(p, "uw_turn");
     fRoll = h > 0.5 ? Uw_Mid(fRoll / dt * -0.15, -18.0, 18.0) : 0.0;
     string s = d > -0.35 && fabs(vz) < 0.4 ? "surface" : fabs(fSlope) > 60.0 ? (vz < 0.0 ? "down" : "up") : h > 0.3 ? "swim" : "tread";
-    if (bFight && s == "swim" && GetDistanceBetween(p, o) > 6.0)
+    if (s == "swim" && NWNX_Creature_GetMovementType(p) == NWNX_CREATURE_MOVEMENT_TYPE_RUN)
         s = "dash";
     // Blows, spells and a stroke backwards are upright.
     if ((bFight && GetDistanceBetween(p, o) < 3.5) || GetCurrentAction(p) == ACTION_CASTSPELL || nKeys == 2)

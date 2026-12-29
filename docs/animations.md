@@ -22,7 +22,7 @@ A phenotype is only a skeleton. Your own armour and head go on it, so every outf
 
 131 animations for each body, made by `anim/gen.py`:
 
-- five of our own: `dv_idle`, `dv_swim`, `dv_down`, `dv_up`, `dv_dash`;
+- five of our own: `dv_idle` (treading water), `dv_swim` (the breast stroke, at a walk), `dv_dash` (the dolphin kick, at a run), `dv_down` and `dv_up`;
 - every fight, parry, spell and gesture of the game, with the arms and the weapon as they are and the hips, legs and cloak afloat;
 - falling, lying knocked down and dying, for water: the body goes limp and turns on its back.
 
