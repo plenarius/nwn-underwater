@@ -63,8 +63,8 @@ To build the hak, the demo and the zip from source, see the top of [build.sh](bu
 - An area has one water level.
 - A placeable with a walkmesh of its own stops a swimmer at every depth. Ours have none.
 - In the water the camera stops at nothing. Close to a wreck, a rock or a steep bank it can end up inside.
-- In a leap the player stands on the edge for the rules until the splash. Your own cloak is off from just before the leap until you
-  are ashore again.
+- In a leap the player stands on the edge for the rules until the splash.
+- A cloak is off while its owner swims, and from just before a leap. It is back on the shore.
 - Seen from above, a very big single piece of a model (over 9 metres) is only a dark shape in the water.
 - The shaders are changed copies of those of game version 8193.37. After a game update they may need to be done again.
 - Played only with the Linux desktop client, on an NVIDIA card. On a Mac with weak Intel graphics the picture was checked

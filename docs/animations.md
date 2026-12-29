@@ -6,7 +6,7 @@ The swim bodies and the first animations are **Quevy**'s Swimming Pheno
 ([on the Vault](https://neverwintervault.org/project/nwn1/hakpak/original-hakpak/swimming-pheno)): a phenotype per race and sex, with a
 way to tread water and a way to swim. `anim/base` has the animation models from it, `anim/bodies` the bodies.
 
-A phenotype is only a skeleton. Your own armour, head and cloak go on it, so every outfit can swim.
+A phenotype is only a skeleton. Your own armour and head go on it, so every outfit can swim.
 
 ## What we changed in Quevy's work
 

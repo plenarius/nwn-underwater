@@ -114,5 +114,5 @@ choice is to last, keep it in your own database and set it again when they log i
 - Shader slot 6 of the player is used, and audio stream 8. Both can be changed in `uw_c_config.nss`.
 - A leap uses the animation names `salute`, `getmid` and `getmidlp` of the player for a few seconds, and gives them back. If your
   module replaces one of the three, set it again afterwards.
-- A leaping player's cloak is hidden with `SetHiddenWhenEquipped`, and shown again on the shore. One that was hidden before is left alone.
+- A swimming or leaping player's cloak is hidden with `SetHiddenWhenEquipped`, and shown again on the shore. One that was hidden before is left alone.
 - All local variables begin with `uw_`, `uws_` or `uwf_`.

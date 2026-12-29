@@ -21,15 +21,16 @@ def rock(x, y):
 # Two tongues of rock to leap from, reached from the beach: x of the middle, height of the top. Half the width, and where they end.
 # The ends lie on lines that the drawn ground and the walkmesh share, or feet would be off the ground there.
 LEDGES, WIDE, END = [(52.5, 5.0), (30.0, 1.3)], 2.5, 40.0
-def ledges(x, y):
-    """The tongues' height at a place (far below where there is none), and whether it is their top."""
-    x, y = np.asarray(x, float), np.asarray(y, float); z, top = np.full(x.shape, -99.0), np.zeros(x.shape, bool)
+def ledges(x, y, h):
+    """The tongues over the ground's height h: the height with them, whether a place is their top, and whether it is their rock.
+    They reach the ground two metres out: a foot on the lines of the drawn ground is straight, any other a saw's edge."""
+    z, top, stone = h, np.zeros(x.shape, bool), np.zeros(x.shape, bool)
     for a, t in LEDGES:
         crest = 1 + (t - 1) * np.clip((y - 10) / 22, 0, 1); side = np.maximum(np.abs(x - a) - WIDE, 0); on = (side < .01) & (y > 9.9) & (y < END + .01)
-        rough = noise(x, y, 2.2, 9) * 1.3 + noise(x, y, 5, 10); skirt = crest - .5 - (1.5 + rough) * side - 5.5 * np.maximum(y - END, 0)
-        z = np.maximum(z, np.where(on, crest, np.where(y > 9.9, skirt, -99))); top |= on
-    return z, top
-def ground(x, y):
+        out = np.maximum(side / 2, y - END); slope = h + (crest - h) * np.clip(1 - out, 0, 1) + noise(x, y, 2.2, 9) * .5 * (out < .9)
+        up = np.where(on, crest, np.where((y > 9.9) & (out < .99), slope, -99)); z = np.maximum(z, up); top |= on; stone |= up > h + .05
+    return z, top, stone
+def land(x, y):
     x, y = np.asarray(x, float), np.asarray(y, float); d = y - shore(x)
     h = np.where(d < 0, 2.2 * (1 - np.exp(d * .055)) + noise(x, y, 9, 1) * .5 * ease(-d, 1, 8),
                  -.085 * d - 3.9 * ease(d, 6, 24) - 2.6 * ease(d, 24, 46) + .055 * np.minimum(d, 40) * (d > 0) - .03 * np.maximum(d - 40, 0) * (d < 90))
@@ -37,7 +38,8 @@ def ground(x, y):
     e = noise(x, y, 6, 3) * 7 + noise(x, y, 2.4, 4) * 2; k = np.maximum(ease(9 + e - x, 0, 6), ease(x - 71 + e, 0, 6)) * (1 - ease(y + e, 44, 58))
     rough = noise(x, y, 4, 7) * 1.8 + noise(x, y, 1.7, 8) * .8; h = h * (1 - k) + (3.4 + rough * 1.3) * k + np.minimum(h, 0) * k * .35
     for a, b, t, r in MOUNDS: h += t * ease(r * 1.25 + e * .25 - np.hypot(x - a, y - b), 0, r) * (1 + rough * .18)
-    return np.maximum(h, ledges(x, y)[0])
+    return h
+def ground(x, y): x, y = np.asarray(x, float), np.asarray(y, float); return ledges(x, y, land(x, y))[0]
 def bed(x, y): return float(ground(x, y))
 
 # --- the tiles -------------------------------------------------------------------------------------------------------
@@ -56,7 +58,7 @@ def tile(i, j):
     c = np.array([i * 10 + 5, j * 10 + 5, 0]); V = np.stack([X, Y, Z], 1) - c
     q = np.arange(len(X)).reshape(ny, nx); a, b, d, f = q[:-1, :-1].ravel(), q[:-1, 1:].ravel(), q[1:, 1:].ravel(), q[1:, :-1].ravel()
     turn = np.abs(Z[a] - Z[d]) > np.abs(Z[b] - Z[f]); F = np.where(np.repeat(turn, 2)[:, None], np.stack([np.stack([a, b, f], 1), np.stack([b, d, f], 1)], 1).reshape(-1, 3), np.stack([np.stack([a, b, d], 1), np.stack([a, d, f], 1)], 1).reshape(-1, 3))
-    on = np.abs(ledges(X, Y)[0] - Z) < .01                       # a ledge's rock by whole squares, or its foot is a saw's edge
+    on = ledges(X, Y, land(X, Y))[2]
     mid = lambda A: A[F].mean(1); k = np.maximum(rock(mid(X), mid(Y)), np.repeat(on[a] | on[b] | on[d] | on[f], 2)); kind = np.where(k > .45, 2, np.where(mid(Z) < BOTTOM + .5, 1, np.where(mid(Z) < TOP - .3, 3, 0)))
     T = np.stack([X / 5, Y / 5, X * 0], 1); TS = np.stack([X / 5, (Z - BOTTOM) / (TOP - BOTTOM), X * 0], 1); TR = np.stack([(X + Z * .6) / 6, (Y + Z) / 6, X * 0], 1)
     L = [f'newmodel {name}', f'setsupermodel {name} NULL', 'classification TILE', 'setanimationscale 1', f'beginmodelgeom {name}', f'node dummy {name}', '  parent NULL', 'endnode']
@@ -73,8 +75,8 @@ def tile(i, j):
         for x in range(8):
             q = y * 9 + x
             for t in ((q, q+1, q+10), (q, q+10, q+9)):
-                z, i3 = Z[list(t)], list(t); k = float(rock(X[i3].mean(), Y[i3].mean())); up, top = ledges(X[i3], Y[i3]); WF.append(t)
-                side = not top.all() and (up > z - .1).any() and (Y[i3].max() > 22 or np.ptp(z) > .8) # nobody climbs their sides
+                z, i3 = Z[list(t)], list(t); k = float(rock(X[i3].mean(), Y[i3].mean())); _, top, up = ledges(X[i3], Y[i3], land(X[i3], Y[i3])); WF.append(t)
+                side = not top.all() and up.any() and (Y[i3].max() > 22 or np.ptp(z) > .8) # nobody climbs their sides
                 M.append(4 if top.all() else 7 if side and z.max() > WADE + .15 else 17 if z.max() < WADE + .15 else 7 if k > .45 else 6 if z.min() < 0 else 20)
     node = uwlib.walk_node(f'{name}_wg', name, WV, WF, M)
     open(f'{OUT}/{name}.mdl', 'w').write('\n'.join(L + node + [f'endmodelgeom {name}', f'donemodel {name}', '']))

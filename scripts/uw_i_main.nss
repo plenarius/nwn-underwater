@@ -801,6 +801,7 @@ void Uw_Tick(int i, float t, int nClock)
         Uw_S(p, "at", t - UW_TICK);
         // The swim animations hold every race's neck about this far over UW_NECK, but not the dwarves'.
         Uw_S(p, "tall", Get2DAString("appearance", "RACE", GetAppearanceType(p)) == "D" ? 0.0 : 0.12);
+        Uw_Cloak(p, TRUE); // it knows nothing of swimming, and a client that changes the body under it loses it
         Uw_Body(p, TRUE);
         // The new body puts the client's camera back to a walker's height: left there until that is over.
         Uw_S(p, "hold", t + 0.2);

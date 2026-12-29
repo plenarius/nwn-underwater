@@ -82,7 +82,8 @@ The feet at the edge and the ring on the water are placeables that only that pla
 The splash is heard from an invisible object where the player comes down, made at the start of the leap and gone after 12 seconds. The player's own
 place is still up on the edge then, and a client plays no sound of an object it has only just been told of.
 
-The cloak is taken off for the leap, because the bones of a cloak know none of these animations. A runner's goes a little before the edge: a change
+The cloak is taken off for a swim or a leap, because the bones of a cloak know none of these animations, and a client that changes the body
+under a cloak loses it from sight. Ashore it is shown, and once more after 1.5 seconds, for a client that missed it. A runner's goes a little before the edge: a change
 of clothes sets the camera back to its usual height, and in the air that would be a jerk.
 
 Without our Events patch the server doesn't know that W is held. Then whoever runs at the edge without having clicked is taken to hold it, and a leap from
