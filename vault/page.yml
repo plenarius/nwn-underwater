@@ -1,7 +1,7 @@
 # The Neverwinter Vault page, copied there by the maintainer's Vault update step. description.html is the page body.
 # No files: it takes a server with NWNX and some know-how, so the page points to the repository. The version is
 # written here by hand, as the release is a pre-release.
-node: null
+node: 31880
 version: "1.0-beta"
 description: description.html
 vars:
