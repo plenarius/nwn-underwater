@@ -1,0 +1,34 @@
+# The Neverwinter Vault page, copied there by the maintainer's Vault update step. description.html is the page body.
+# No files: it takes a server with NWNX and some know-how, so the page points to the repository. The version is
+# written here by hand, as the release is a pre-release.
+node: null
+version: "1.0-beta"
+description: description.html
+vars:
+  film: "https://plenarius.github.io/nwn-underwater/"
+new:
+  title: NWN Underwater
+  category: "Script"
+  game: "NwN:EE"
+  requirements: [OC, Xp1, Xp2]
+  language: [English]
+  licensing: ["Open - Free & open only if project also open"]
+  permission_detail: "Our code is MIT. The parts made from other authors' work keep their terms, and the sounds may go along with this project but may not be sold or passed on by themselves. Each part is listed in https://github.com/plenarius/nwn-underwater/blob/main/CREDITS.md"
+  tags: "swimming, diving, underwater, water, animation, shader, shark, nwnx, script"
+  summary: "Swim, dive and leap into deep water: scripts, animations, shaders and sounds for a server with NWNX:EE, with a demo module. The project is on GitHub."
+images:
+  - [vault/images/great-white.jpg, "A fight with a great white, in the demo module"]
+  - [vault/images/dive.jpg, "A dive from a cliff (filmed on Layonara)"]
+  - [vault/images/wreck.jpg, "The wreck in the demo module"]
+  - [vault/images/dolphin-kick.jpg, "Run and it is a dolphin kick, walk and it is a breast stroke"]
+  - [vault/images/cannonball.jpg, "A cannonball"]
+  - [vault/images/rocks.jpg, "Between the rocks (filmed on Layonara)"]
+  - [vault/images/evening.jpg, "Seen from above, what lies under the water shows through it"]
+  - [vault/images/night.jpg, "A swim by moonlight (filmed on Layonara)"]
+related:
+  # The Vault projects it is built on.
+  - ["Swimming Pheno, by Quevy", "https://neverwintervault.org/project/nwn1/hakpak/original-hakpak/swimming-pheno"]
+  - ["Weathered Shipwreck Placeables, by Brother Roth", "https://neverwintervault.org/project/nwn1/hakpak/original-hakpak/4-weathered-shipwreck-placeables-shipwreck-debris"]
+  - ["Custom Content Challenge August 2015, with sharks by PLUSH HYENA of DOOM", "https://neverwintervault.org/project/nwn1/hakpak/original-hakpak/custom-content-challenge-august-2015-open-seas-rivers"]
+  - ["Beachlife: Deepmist Clam, by Vaéi", "https://neverwintervault.org/project/nwn1/hakpak/original-hakpak/beachlife-deepmist-clam"]
+files: []
