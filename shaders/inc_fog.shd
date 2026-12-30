@@ -46,6 +46,12 @@ varying float fFogFragCoord;
 	{
 		//Make sure to not to clamp this in the vertex stage as we need to be able to get within boundaries through interpolation.
 		fFogFragCoord = GetFog(-vPosView.z);
+		// underwater: the water's surface would be painted over what moves below it. Here, not in inc_transform: that file differs
+		// between versions of the game, and ours would put a newer one under an older game.
+		#if LIGHTING == 1 && POSITION_VIEW == 1
+			if (uwOn && UwSeaMoves())
+				UwLift(gl_Position, vPosView);
+		#endif
 	}
 
 	#endif

@@ -34,8 +34,8 @@ something of yours. Our rows are:
 To move the effects or the placeables: change the numbers in `2da/*.txt` and in `scripts/uw_c_config.nss`, compile the scripts
 again and run `rows.py` again. The phenotypes cannot be moved easily: the number is in the names of 24 models.
 
-The hak also has six shaders of the game's in it, changed. If one of your haks has any of `fsfbpostpr`, `fsparticle`, `fst`,
-`fswater`, `inc_fog` or `inc_transform`, see [shaders.md](shaders.md).
+The hak also has five shaders of the game's in it, changed. If one of your haks has any of `fsfbpostpr`, `fsparticle`, `fst`,
+`fswater` or `inc_fog`, see [shaders.md](shaders.md).
 
 ### If you have an `a_ba_custom.mdl`
 
