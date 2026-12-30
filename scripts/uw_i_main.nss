@@ -797,7 +797,8 @@ void Uw_Tick(int i, float t, int nClock)
             High_Frame(p, dt, t);
         else
             High_Wait(p, dt);
-        DelayCommand(UW_FRAME, Uw_Tick(i, t, nNow));
+        // The camera's height goes in steps: too few to a drawn frame, and the way down jitters.
+        DelayCommand(UW_FRAME / 4.0, Uw_Tick(i, t, nNow));
         return;
     }
     if (!Uw_OnWater(p))

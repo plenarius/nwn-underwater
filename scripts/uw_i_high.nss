@@ -20,7 +20,8 @@ const float UW_HIGH_FAST = 3.0;  // m/s: faster is a run
 const float UW_HIGH_BARE = 0.6;  // how long before the edge a runner's cloak goes
 const float UW_HIGH_AGE = 1.0;   // the client is told of about one new object a tick, and drops a camera sent to one it hasn't got
 const float UW_HIGH_HEAD = 0.5;  // enough of that for a runner: the client hears of the rest on the way down
-const float UW_HIGH_STEP = 0.25; // metres between the parts of the camera's rail
+const float UW_HIGH_STEP = 0.24; // metres between the parts of the camera's rail; High_Halve lays one more between two
+const float UW_HIGH_TOLD = 12.0; // how many new objects a second a client is surely told of, the nearest first (some 20 were seen)
 const float UW_HIGH_BODY = 0.1;  // when after the spring the camera sets off
 const float UW_HIGH_IN = 1.8;    // the fall goes on this far under: out of sight before they are drawn anew
 const float UW_HIGH_SINK = 0.4;  // and this much further before the swim body goes on
@@ -174,7 +175,29 @@ void High_Unlay(object p)
         DeleteLocalObject(p, "uw_rail" + IntToString(i));
     }
     DeleteLocalInt(p, "uw_rails");
+    Uw_S(p, "railh", 0.0);
     DestroyObject(GetLocalObject(p, "uw_sill"), 0.5);
+}
+
+/// A part of the camera's rail. Nobody else hears of it: two who leap together would wait for each other's.
+void High_Part(object p, int i, vector v)
+{
+    object o = CreateObject(OBJECT_TYPE_PLACEABLE, "plc_invisobj", Location(GetArea(p), v, 0.0));
+    NWNX_Visibility_SetVisibilityOverride(OBJECT_INVALID, o, NWNX_VISIBILITY_HIDDEN);
+    NWNX_Visibility_SetVisibilityOverride(p, o, NWNX_VISIBILITY_VISIBLE);
+    SetLocalObject(p, "uw_rail" + IntToString(i), o);
+}
+
+/// The odd parts, once the client has heard of the even ones: with both at once it may hear of the far ones too late.
+void High_Halve(object p)
+{
+    int i, n = GetLocalInt(p, "uw_rails");
+    for (i = 1; i < n; i += 2)
+    {
+        vector a = GetPosition(High_Rail(p, i - 1)), b = GetPosition(High_Rail(p, i + 1));
+        High_Part(p, i, Vector((a.x + b.x) / 2.0, (a.y + b.y) / 2.0, (a.z + b.z) / 2.0));
+    }
+    Uw_S(p, "railh", Uw_F(p, "raila"));
 }
 
 /// The flight's two parts, up and down, for a fall of f.
@@ -218,11 +241,10 @@ void High_Lay(object p, vector v)
         return;
     }
     High_Unlay(p);
-    int i, n = FloatToInt(VectorMagnitude(u) / UW_HIGH_STEP) + 1;
-    for (i = 0; i <= n; i++)
-        SetLocalObject(p, "uw_rail" + IntToString(i),
-                       CreateObject(OBJECT_TYPE_PLACEABLE, "plc_invisobj", Location(GetArea(p), Vector(v.x + u.x * i / n, v.y + u.y * i / n,
-                                    v.z + High_At(UW_HIGH_BODY + f * (0.5 - sin(asin(1.0 - 2.0 * i / n) / 3.0)), fDrop)), 0.0)));
+    int i, n = 2 * (FloatToInt(VectorMagnitude(u) / UW_HIGH_STEP) + 1);
+    for (i = 0; i <= n; i += 2)
+        High_Part(p, i, Vector(v.x + u.x * i / n, v.y + u.y * i / n,
+                               v.z + High_At(UW_HIGH_BODY + f * (0.5 - sin(asin(1.0 - 2.0 * i / n) / 3.0)), fDrop)));
     SetLocalInt(p, "uw_rails", n);
     // Where p will stand: the camera waits there, at p's own height over it, for the client to hear of the jump.
     w.z = GetGroundHeight(Location(GetArea(p), w, 0.0));
@@ -273,7 +295,10 @@ int High_Edge(object p, float fWay, float fFar)
 void High_Ahead(object p, float dt)
 {
     Uw_S(p, "raila", Uw_F(p, "raila") + dt);
-    if (High_Edge(p, GetFacing(p), 9.0))
+    if (GetLocalInt(p, "uw_rails") && Uw_F(p, "railh") == 0.0 && Uw_F(p, "raila") > 2.0)
+        High_Halve(p);
+    // From further off for a runner: the client is told of it bit by bit.
+    if (High_Edge(p, GetFacing(p), Uw_F(p, "wh") > UW_HIGH_FAST ? 15.0 : 9.0))
     {
         // A runner leaps from a stride before it. The same for a walker still on the way: a rail that follows the speed is laid
         // again and again, more new objects than a client keeps up with.
@@ -397,6 +422,7 @@ void High_Land(object p)
 void High_Frame(object p, float dt, float t)
 {
     float s = Uw_F(p, "fs") + dt, n1 = Uw_F(p, "f1"), n2 = Uw_F(p, "f2"), n = n1 + n2, r = Uw_F(p, "fr"), fDrop = Uw_F(p, "fd"), fo = Uw_F(p, "fo");
+    Uw_S(p, "raila", Uw_F(p, "raila") + dt);
     int nPart = GetLocalInt(p, "uw_fly"), bBall = GetLocalString(p, "uw_way") == "ball";
     if (nPart == 1)
     {
@@ -442,7 +468,11 @@ void High_Frame(object p, float dt, float t)
     if (s >= UW_HIGH_BODY)
     {
         float q = Uw_Mid((s - UW_HIGH_BODY) / (0.75 * n - UW_HIGH_BODY), 0.0, 1.0);
-        object o = High_Rail(p, FloatToInt(q * q * (3.0 - 2.0 * q) * GetLocalInt(p, "uw_rails") + 0.5));
+        int i = FloatToInt(q * q * (3.0 - 2.0 * q) * GetLocalInt(p, "uw_rails") + 0.5);
+        // An odd part is passed over while the client may not have heard of it.
+        if (i % 2 && (Uw_F(p, "railh") == 0.0 || i / 2 + 1 > FloatToInt((Uw_F(p, "raila") - Uw_F(p, "railh") - 0.4) * UW_HIGH_TOLD)))
+            i--;
+        object o = High_Rail(p, i);
         if (o != GetLocalObject(p, "uw_cam")) // only then: it stops a camera on its way in
         {
             AttachCamera(p, o);
