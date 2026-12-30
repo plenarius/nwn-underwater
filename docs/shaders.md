@@ -27,6 +27,16 @@ If another shader of yours uses slot 6, take another one. Change it in two place
 If a hak of yours has one of the six changed files, the two must be put together by hand. Compare ours with the game's; all we added has `uw` or
 `Uw` in it. To get the game's: `nwn_resman_cat --root "$NWN_ROOT" inc_fog.shd`.
 
+## If a player sees everything pink
+
+The menus are right, but the whole world is one flat pink. Then a shader didn't compile, most likely because the player has a
+shader pack of their own, in a user patch or in `override`. The game builds each shader from many small files. Those in your hak win
+over the player's, but the player's fill in all the others, and ours don't fit just any version of them.
+
+- For the player: take the other shader pack out.
+- For you, for everyone at once: put the rest of the game's own `.shd` files into your hak too, unchanged. Then nothing of the
+  player's gets in between. Get each one with `nwn_resman_cat` as above.
+
 ## After a game update
 
 1. Get the six files from the new version.

@@ -72,6 +72,8 @@ To build the hak, the demo and the zip from source, see the top of [build.sh](bu
 - A cloak is off while its owner swims, and from just before a leap. It is back on the shore.
 - Seen from above, a very big single piece of a model (over 9 metres) is only a dark shape in the water.
 - The shaders are changed copies of those of game version 8193.37. After a game update they may need to be done again.
+- A player with a shader pack of their own (a user patch, or files in `override`) may see the whole world pink. See
+  [If a player sees everything pink](docs/shaders.md#if-a-player-sees-everything-pink).
 - Played only with the Linux desktop client, on an NVIDIA card. On a Mac with weak Intel graphics the picture was checked
   and is right, at 26 to 35 frames a second in 1920x1080. Windows, phones and tablets were not tried.
 
