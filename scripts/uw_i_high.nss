@@ -498,7 +498,7 @@ void High_Pose(object p)
     string s = GetLocalString(p, "uw_pose");
     UwPose_Set(p, s);
     // The client plays the leap's last pose on, whatever the body: it is the swimmer's now.
-    s = s == "tread" ? "uw_idle" : "uw_" + s;
+    s = s == "tread" ? "dv_idle" : "dv_" + s;
     ReplaceObjectAnimation(p, "salute", s);
     ReplaceObjectAnimation(p, "getmid", s);
     ReplaceObjectAnimation(p, "getmidlp", s);

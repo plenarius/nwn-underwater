@@ -51,6 +51,9 @@ Forty times a second it moves the body and the camera (`Uw_Frame`, which is smal
 and eighty times over the ramp and in a dive, where the camera's height changes fast. A key asks for a speed and the body follows with
 some weight. The bed and the surface brake it.
 
+The stroke follows the gait: the swim body's walk is the breast stroke and its run the dolphin kick (`uw_i_pose`). So the client changes from one
+to the other by itself, the moment the player does.
+
 The client smooths a visual transform by itself when it is told to glide. Each frame sends a new glide, from where the body is now.
 One bug in the game shows here: somebody who comes into sight during a glide sees it from the start. Our Tweaks patch
 mends that.
