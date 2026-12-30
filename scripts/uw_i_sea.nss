@@ -687,6 +687,8 @@ void UwSea_Die(object o)
 /// One sea creature (OBJECT_SELF is the area, so its death doesn't end it). oHome: its waypoint.
 void UwSea_Tick(object o, object oHome, int nClock)
 {
+    if (GetIsObjectValid(o) && Uw_Newer("shark", o, nClock, 0, 0.0, oHome))
+        return;
     if (!GetIsObjectValid(o) || GetIsDead(o))
     {
         if (GetIsObjectValid(o))
@@ -803,7 +805,7 @@ object UwSea_Fright(object oArea, float x, float y, float d, float fNear)
 /// (together, bursting apart, apart, gathering). Its d is the depth of its middle.
 void UwSea_ShoalTick(object o, int nClock)
 {
-    if (!GetIsObjectValid(o))
+    if (!GetIsObjectValid(o) || Uw_Newer("shoal", o, nClock))
         return;
     object oArea = OBJECT_SELF;
     float x = UwSea_F(o, "x"), y = UwSea_F(o, "y"), d = UwSea_F(o, "d"), fHead = UwSea_F(o, "head"), w = UwSea_F(o, "turn"),
@@ -897,6 +899,8 @@ void UwSea_Fish(object oHome, int nKind)
 /// The players push the weed aside too.
 void UwSea_Divers()
 {
+    if (Uw_Newer("weed", OBJECT_SELF, 0))
+        return;
     object p = GetFirstPC();
     while (GetIsObjectValid(p))
     {

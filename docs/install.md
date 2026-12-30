@@ -58,12 +58,18 @@ In your module's OnModuleLoad script, add one line:
     ExecuteScript("uw_load", GetModule());
 
 The compiled scripts are in the hak. You only need the sources to change something: put `scripts/*.nss` and NWNX's own
-`.nss` files into one folder `nss`, and compile the three that run:
+`.nss` files into one folder `nss`, and compile the four that run:
 
-    mkdir out; nwn_script_comp --root "$NWN_ROOT" --dirs nss -d out -c nss/uw_load.nss nss/uw_event.nss nss/uw_hit.nss
+    mkdir out; nwn_script_comp --root "$NWN_ROOT" --dirs nss -d out -c nss/uw_load.nss nss/uw_event.nss nss/uw_hit.nss nss/uw_next.nss
 
-A hak's scripts win over the module's. So put the three `.ncs` files from `out` into a hak of yours that stands above ours.
+A hak's scripts win over the module's. So put the four `.ncs` files from `out` into a hak of yours that stands above ours.
 Everything you may want to change is in `uw_c_config.nss`.
+
+To try a change on a running server, put the four `.ncs` files into its `development` folder and run this from any script:
+
+    SetLocalInt(GetModule(), "scripts_changed", GetLocalInt(GetModule(), "scripts_changed") + 1);
+
+Within two or three seconds diving goes on with the new scripts, and swimmers stay where they are. A leap ends on the scripts it began with.
 
 ## 3. Look at the log
 

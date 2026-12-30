@@ -32,6 +32,23 @@ float Uw_F(object o, string s) { return GetLocalFloat(o, "uw_" + s); }
 void Uw_S(object o, string s, float f) { SetLocalFloat(o, "uw_" + s, f); }
 float Uw_Mid(float f, float fMin, float fMax) { return f < fMin ? fMin : f > fMax ? fMax : f; }
 
+/// For a loop's first line: TRUE when the server's scripts were changed since o's loop began. The new ones have gone on with it
+/// then (uw_next), and this one ends. Whoever changes scripts while the server runs adds 1 to the module's local int
+/// scripts_changed (docs/install.md); without that nothing ever happens here. A loop's changed arguments must still be read by uw_next.
+int Uw_Newer(string sLoop, object o, int nClock, int i = 0, float t = 0.0, object oHome = OBJECT_INVALID)
+{
+    if (GetLocalInt(o, "uw_code") == GetLocalInt(GetModule(), "scripts_changed"))
+        return FALSE;
+    SetScriptParam("loop", sLoop);
+    SetScriptParam("o", ObjectToString(o));
+    SetScriptParam("clock", IntToString(nClock));
+    SetScriptParam("i", IntToString(i));
+    SetScriptParam("t", FloatToString(t, 0, 4));
+    SetScriptParam("home", ObjectToString(oHome));
+    ExecuteScript("uw_next", OBJECT_SELF);
+    return TRUE;
+}
+
 /// The surface where o is.
 float Uw_Z(object o) { return GetLocalFloat(GetArea(o), "uw_surface"); }
 
@@ -768,6 +785,10 @@ void Uw_Tick(int i, float t, int nClock)
     object p = OBJECT_SELF, oArea = GetArea(p);
     if (GetLocalInt(p, "uw_run") != GetLocalInt(GetModule(), "uw_boot"))
         return; // newer scripts were loaded, and have their own
+    int nFly = GetLocalInt(p, "uw_fly");
+    // A leap ends on the scripts it began with.
+    if ((nFly < 1 || nFly > 4) && Uw_Newer("diver", p, nClock, i, t))
+        return;
     int nNow = GetMicrosecondCounter();
     float dt = Uw_Mid((nNow - nClock) / 1000000.0, 0.005, 0.4);
     t += dt;
@@ -790,7 +811,6 @@ void Uw_Tick(int i, float t, int nClock)
         DelayCommand(0.5, Uw_Tick(0, t, nNow));
         return;
     }
-    int nFly = GetLocalInt(p, "uw_fly");
     if (nFly && (nFly < 4 || !Uw_OnWater(p)))
     {
         if (nFly < 4)
@@ -905,6 +925,7 @@ void Uw_Start(object p)
     if (GetLocalInt(p, "uw_run") == Uw_Run())
         return;
     SetLocalInt(p, "uw_run", Uw_Run());
+    DeleteLocalInt(p, "uw_code"); // saved with the character too
     DeleteLocalInt(p, "uw_keys");
     DeleteLocalInt(p, "uw_in"); // newer scripts loaded under a swimmer: in afresh, as their clock starts over
     SetShaderUniformVec(p, Uw_Slot(), Uw_Z(p), 1.0, 0.0, 0.0);
