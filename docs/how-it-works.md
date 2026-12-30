@@ -81,6 +81,9 @@ On land the script looks ten times a second for an edge ahead with deep water be
    player's own body, and stays in place itself.
 2. The camera can't follow a body that is only drawn elsewhere. So invisible objects are laid out along the way, and the camera goes from
    one to the next. The client needs about half a second to hear of them, so they are laid when an edge comes near, not at the leap.
+   A client is told of some 20 new objects a second, the nearest first, and a camera sent to one it has not heard of loses its way. So one
+   every 24 cm is laid first, and one more between each two only when those have arrived. After a very short run-up there is no time for that, and
+   the camera goes in the longer steps. Its height is sent 160 times a second: at 40 every third picture stood still, and the fall jittered.
 3. A moment after the splash the player is put into the water, out of sight, and the swim body goes on there. Then the dive goes on as any other, with some
    of the fall's speed.
 
@@ -135,4 +138,4 @@ Sharks and fish with no player within 45 metres do nothing.
 ## What it costs
 
 Nothing when nobody is in a diving area, but a look at the player list once a second. In one, each player costs a small script 40 times a
-second (80 over the ramp and in a dive) and each shark one 4 times a second.
+second (80 over the ramp and in a dive, 160 in a leap) and each shark one 4 times a second.
