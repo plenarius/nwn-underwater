@@ -99,11 +99,21 @@ float UwCaustic(highp vec2 p, highp float t)
     return min(1.2 * UwFocus(p, t) + 0.95 * UwFocus(vec2(0.8 * p.x + 0.62 * p.y + 3.0, 0.8 * p.y - 0.62 * p.x), 0.8 * t + 9.0), 1.4);
 }
 
+// The game has bboxMin and bboxMax since 8193.37: named in an older one, every lit shader fails and the world is pink.
+#ifdef MOBILE
+    #define UW_BOUNDS
+#elif defined(BUILD_REVISION)
+    #if BUILD_VERSION > 8193 || BUILD_REVISION >= 37
+        #define UW_BOUNDS
+    #endif
+#endif
 #if LIGHTING == 1 && POSITION_VIEW == 1 && POSTPROCESSING != 1
 // Creatures, not tiles: nothing the game tells a shader sets them apart but that tiles stand on the 5 m grid.
 bool UwSeaMoves()
 {
+#ifdef UW_BOUNDS
     if (distance(bboxMin, bboxMax) > 9.0) return false;    // a rock or a ship set down anywhere
+#endif
     highp vec2 g = abs(fract((m_view_inv * (m_mv * vec4(0.0, 0.0, 0.0, 1.0))).xy * 0.2 + 0.5) - 0.5);
     return max(g.x, g.y) > 0.004;
 }

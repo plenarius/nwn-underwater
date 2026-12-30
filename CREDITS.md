@@ -16,7 +16,7 @@ Terms on the Vault: "Open - Free & open only if project also open". What we chan
 | Clam | `sea/things` | Vaéi, [Beachlife: Deepmist Clam](https://neverwintervault.org/project/nwn1/hakpak/original-hakpak/beachlife-deepmist-clam) (ERF by Alosynth), without its walkmesh | "Open - Free & open only if project also open" |
 | Animations of fights, spells and gestures | made by `anim/gen.py` | BioWare / Beamdog, worked over by us | for use with the game only |
 | The other sharks, single fish, kelp, rocks, starfish, chest, anchor | made by `sea/mksea.py` | BioWare / Beamdog, worked over by us | for use with the game only |
-| `inc_transform`, `inc_fog`, `fst`, `fsparticle`, `fswater`, `fsfbpostpr` | `shaders/` | Beamdog, with lines added by us | for use with the game only |
+| `inc_fog`, `fst`, `fsparticle`, `fswater`, `fsfbpostpr` | `shaders/` | Beamdog, with lines added by us | for use with the game only |
 | The five 2DA files in the hak | made by `tools/rows.py` | BioWare / Beamdog, with our rows | for use with the game only |
 | `inc_uw_water`, `inc_uw_screen` | `shaders/` | plenarius | MIT |
 | Scripts | `scripts/`, `demo/*.nss` | plenarius | MIT |
