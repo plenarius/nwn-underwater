@@ -12,7 +12,7 @@ B=$PWD/build; rm -rf "$B"/{hak,mod,nss,ncs,bay,zip}; mkdir -p "$B"/{hak,mod,nss,
 echo "scripts"
 cp scripts/*.nss demo/*.nss "$B/nss/"; cp "$NWNX_NSS"/nwnx_*.nss "$B/nss/"
 compile() { (cd "$B/nss"; nwn_script_comp --root "$NWN_ROOT" --dirs "$B/nss" -d "$1" -c "${@:2}" >"$B/scripts.log" 2>&1) || { cat "$B/scripts.log"; exit 1; }; }
-compile "$B/hak" uw_load.nss uw_event.nss uw_hit.nss; compile "$B/mod" demo_load.nss demo_enter.nss demo_chat.nss
+compile "$B/hak" uw_load.nss uw_event.nss uw_hit.nss uw_next.nss; compile "$B/mod" demo_load.nss demo_enter.nss demo_chat.nss
 
 echo "effects, marks, sea, rows"
 python3 fx/mkfx.py "$B/hak" & python3 fx/mkmark.py "$B/hak" & python3 sea/mksea.py "$B/hak" & python3 tools/rows.py "$B/hak" ${UW_2DA:+"$UW_2DA"} &
