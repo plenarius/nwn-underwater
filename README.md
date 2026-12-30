@@ -2,8 +2,8 @@
 
 [![A dive and a cannonball from a cliff, and a swim under water](docs/leap.webp)](https://plenarius.github.io/nwn-underwater/#leap)
 
-*Click for the film with sound. It was filmed on Layonara, a persistent world. The village, the lake and the swimsuits are Layonara's
-and not in the download.*
+*Click for the film with sound, or watch [the longer one, by day and by night](https://plenarius.github.io/nwn-underwater/#showcase).
+They were filmed on Layonara, a persistent world. The village, the lake and the swimsuits are Layonara's and not in the download.*
 
 Swimming and diving for Neverwinter Nights: Enhanced Edition.
 
