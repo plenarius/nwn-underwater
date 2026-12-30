@@ -1,8 +1,9 @@
 # nwn-underwater
 
-[![A dive to the wreck, and a fight with a great white](docs/dive.webp)](docs/dive.mp4)
+[![A dive and a cannonball from a cliff, and a swim under water](docs/leap.webp)](docs/leap.mp4)
 
-*Click for the film with sound.*
+*Click for the film with sound. It was filmed on Layonara, a persistent world. The village, the lake and the swimsuits are Layonara's
+and not in the download.*
 
 Swimming and diving for Neverwinter Nights: Enhanced Edition.
 
@@ -10,6 +11,10 @@ Walk into the sea and you swim. Hold Q to go down and E to come up (the game's k
 changed yours); hold W as well to go at a slope. Walk and it is a breast stroke, run and it is a dolphin kick. Under water there is a
 lit sea bed, shafts of light, kelp that bends out of your way, shoals that scatter, and sharks that circle, bite and can be
 fought at any depth. Seen from the shore, what lies under the water shows through it.
+
+[![A dive to the wreck, and a fight with a great white](docs/dive.webp)](docs/dive.mp4)
+
+*The wreck and the great white in the demo that comes with it. Click for the film with sound.*
 
 From a height you leap in. Run off a cliff, a quay or a rock with deep water below it, and you dive. Two glowing feet show
 where, and a ring on the water shows where you come down. A cannonball is there too, and two ways to jump feet first.
