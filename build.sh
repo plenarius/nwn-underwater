@@ -34,4 +34,5 @@ for f in "$B"/demo/uw_beach_*.mdl; do n=$(basename "$f" .mdl); grep -qix "model=
 echo "packing"
 nwn_erf -c -e HAK -f "$B/nwn-underwater.hak" "$B"/hak/* >/dev/null; nwn_erf -c -e HAK -f "$B/underwater-demo.hak" "$B"/demo/* >/dev/null; nwn_erf -c -e MOD -f "$B/underwater-demo.mod" "$B"/mod/* >/dev/null
 mkdir -p "$B"/zip/{hak,modules}; cp "$B"/*.hak "$B/zip/hak/"; cp "$B"/*.mod "$B/zip/modules/"; cp -r scripts nwnx tools 2da docs README.md CREDITS.md LICENSE "$B/zip/" 2>/dev/null || true
-rm -rf "$B"/zip/tools/__pycache__ "$B/nwn-underwater.zip"; (cd "$B/zip" && python3 -m zipfile -c "$B/nwn-underwater.zip" ./*); ls -la "$B"/*.{hak,mod,zip}
+# (the films and their page are on the web)
+rm -rf "$B"/zip/tools/__pycache__ "$B"/zip/docs/*.{mp4,html,jpg} "$B/nwn-underwater.zip"; (cd "$B/zip" && python3 -m zipfile -c "$B/nwn-underwater.zip" ./*); ls -la "$B"/*.{hak,mod,zip}

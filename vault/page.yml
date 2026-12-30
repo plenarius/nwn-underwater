@@ -2,7 +2,7 @@
 # No files: it takes a server with NWNX and some know-how, so the page points to the repository. The version is
 # written here by hand, as the release is a pre-release.
 node: 31880
-version: "1.0-beta"
+version: "1.0-beta2"
 description: description.html
 vars:
   film: "https://plenarius.github.io/nwn-underwater/"
