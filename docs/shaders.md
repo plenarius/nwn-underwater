@@ -24,15 +24,15 @@ If another shader of yours uses slot 6, take another one. Change it in two place
 
 ## With other shaders
 
-If a hak of yours has one of the five changed files, the two must be put together by hand. Compare ours with the game's; all we added has `uw` or
+If a hak of yours has one of the six changed files, the two must be put together by hand. Compare ours with the game's; all we added has `uw` or
 `Uw` in it. To get the game's: `nwn_resman_cat --root "$NWN_ROOT" inc_fog.shd`.
 
 ## After a game update
 
-1. Get the five files from the new version.
+1. Get the six files from the new version.
 2. Compare them with the 8193.37 ones. If they are the same, you are done.
 3. If not, put our lines into the new ones.
-4. Put all seven into the `development` folder, start the game and look at the main menu. If a shader is broken, the menu is pink or black, and
+4. Put all eight into the `development` folder, start the game and look at the main menu. If a shader is broken, the menu is pink or black, and
    the log in `logs` says `CompileShader` with the line.
 
 ## What the game does with water

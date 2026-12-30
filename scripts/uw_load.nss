@@ -16,15 +16,21 @@ void Subscribe(string sEvent)
 
 void Listen(object p, string sEvent) { NWNX_Events_AddObjectToDispatchList(sEvent, "uw_event", p); }
 
-void Pulse()
+/// nLoad: which load began it. A test server can start newer scripts by deleting uw_loaded: the older pulse ends.
+void Pulse(int nLoad)
 {
-    DelayCommand(1.0, Pulse());
+    if (GetLocalInt(GetModule(), "uw_loads") != nLoad)
+        return;
+    DelayCommand(1.0, Pulse(nLoad));
     object p = GetFirstPC();
     while (GetIsObjectValid(p))
     {
         object oArea = GetArea(p);
         if (GetIsObjectValid(oArea) && !GetIsDM(p) && !GetIsDMPossessed(p))
         {
+            // The server stopped while they were in the air.
+            if (GetLocalInt(p, "uw_fly") && GetLocalInt(p, "uw_run") != Uw_Run())
+                Uw_Clear(p);
             if (!GetLocalInt(p, "uw_in"))
                 Uw_Legs(p);
             if (Uw_IsArea(oArea) && GetLocalInt(p, "uw_run") != Uw_Run())
@@ -52,6 +58,9 @@ string Missing()
     s += NWNX_Core_PluginExists("NWNX_Events") ? "" : " NWNX_Events";
     s += NWNX_Core_PluginExists("NWNX_Creature") ? "" : " NWNX_Creature";
     s += NWNX_Core_PluginExists("NWNX_Damage") ? "" : " NWNX_Damage";
+    s += NWNX_Core_PluginExists("NWNX_Object") ? "" : " NWNX_Object";
+    s += NWNX_Core_PluginExists("NWNX_Visibility") ? "" : " NWNX_Visibility";
+    s += NWNX_Core_PluginExists("NWNX_Player") ? "" : " NWNX_Player";
     return s == "" ? "" : "the NWNX plugin(s)" + s;
 }
 
@@ -71,6 +80,9 @@ void main()
     Subscribe(UW_EV_ATTACK);
     Subscribe(UW_EV_ROUND);
     Subscribe(UW_EV_LEAVE);
+    int nLoad = GetLocalInt(GetModule(), "uw_loads") + 1;
+    SetLocalInt(GetModule(), "uw_loads", nLoad);
+    DeleteLocalInt(GetModule(), "uw_boot");
     Uw_Log("ready");
-    AssignCommand(GetModule(), DelayCommand(1.0, Pulse()));
+    AssignCommand(GetModule(), DelayCommand(1.0, Pulse(nLoad)));
 }

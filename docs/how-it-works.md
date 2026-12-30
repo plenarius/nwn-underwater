@@ -51,6 +51,9 @@ Forty times a second it moves the body and the camera (`Uw_Frame`, which is smal
 and eighty times over the ramp and in a dive, where the camera's height changes fast. A key asks for a speed and the body follows with
 some weight. The bed and the surface brake it.
 
+The stroke follows the gait: the swim body's walk is the breast stroke and its run the dolphin kick (`uw_i_pose`). So the client changes from one
+to the other by itself, the moment the player does.
+
 The client smooths a visual transform by itself when it is told to glide. Each frame sends a new glide, from where the body is now.
 One bug in the game shows here: somebody who comes into sight during a glide sees it from the start. Our Tweaks patch
 mends that.
@@ -61,6 +64,42 @@ low coming in, change `UW_LAG_CLICK`.
 
 The camera's own collision is off in the water. The client looks for walls from the feet, which are under the drawn bed, so it would
 pull the camera in and let it go again all the time.
+
+The one thing the camera must not do is to go into a cliff: from inside a rock nothing is drawn. So four times a second the script looks how
+much room there is behind the swimmer (`Uw_RoomAt`). Where there is little, the camera comes nearer and looks down from higher up. In open
+water it is left to the player.
+
+Which way the camera looks is always the player's, except in a leap. `SetCameraFacing(-1.0, ...)` with a transition type should keep the
+direction, but the client then takes its own angle, in degrees, for radians and turns to anywhere. Without a transition it does keep it.
+So the script makes the move itself, in small steps (`Uw_Pan`).
+
+## Leaps
+
+On land the script looks ten times a second for an edge ahead with deep water below (`uw_i_high`). A leap then goes like this:
+
+1. The body stays on the edge. It is drawn on its way out and down, with one glide for the spring and one for the fall. The animation is of the
+   player's own body, and stays in place itself.
+2. The camera can't follow a body that is only drawn elsewhere. So invisible objects are laid out along the way, and the camera goes from
+   one to the next. The client needs about half a second to hear of them, so they are laid when an edge comes near, not at the leap.
+3. A moment after the splash the player is put into the water, out of sight, and the swim body goes on there. Then the dive goes on as any other, with some
+   of the fall's speed.
+
+A runner still holds the key at the edge, and a client whose player runs drops any animation it is told to play. So the player's feet are held first,
+and the leap begins when the server hears of no more steps, 0.3 to 0.6 seconds later. They are not turned either, for the same reason: a glide to the
+side brings them to the ring.
+
+The feet at the edge and the ring on the water are placeables that only that player is shown (`uw_i_mark`).
+
+The splash is heard from an invisible object where the player comes down, made at the start of the leap and gone after 12 seconds. The player's own
+place is still up on the edge then, and a client plays no sound of an object it has only just been told of. All sounds go out through
+`NWNX_Player_PlaySound`, to everyone within 40 metres: the game's own `PlaySound` is an action, and waits until a swimmer stops.
+
+The cloak is taken off for a swim or a leap, because the bones of a cloak know none of these animations, and a client that changes the body
+under a cloak loses it from sight. Ashore it is shown, and once more after 1.5 seconds, for a client that missed it. A runner's goes a little
+before the edge: a change of clothes sets the camera back to its usual height, and in the air that would be a jerk.
+
+Without our Events patch the server doesn't know that W is held. Then whoever runs at the edge without having clicked is taken to hold it, and a leap from
+standing is not possible.
 
 ## Fights
 
@@ -87,6 +126,8 @@ Sharks and fish with no player within 45 metres do nothing.
 | `uw_event` | the NWNX events: keys, clicks, combat rounds, leaving |
 | `uw_hit` | misses for want of reach |
 | `uw_i_main` | the swimmer: depth, keys, motion, camera, the dead |
+| `uw_i_high` | leaps from a height |
+| `uw_i_mark` | the feet at the edge and the ring on the water |
 | `uw_i_pose` | which animation is played when |
 | `uw_i_fx` | splashes, bubbles, sounds, blood, the wet glass |
 | `uw_i_sea` | sharks, shoals and kelp |

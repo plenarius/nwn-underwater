@@ -7,15 +7,16 @@
 
 const string UW_POSE = "uw_anim"; // not uw_pose, which uw_i_main keeps for itself
 
-void UwPose_Swap(object o, string sStill, string sMove)
+void UwPose_Swap(object o, string sStill, string sWalk, string sRun)
 {
     ReplaceObjectAnimation(o, "pause1", sStill);
-    ReplaceObjectAnimation(o, "walk", sMove);
-    ReplaceObjectAnimation(o, "run", sMove);
+    ReplaceObjectAnimation(o, "walk", sWalk);
+    ReplaceObjectAnimation(o, "run", sRun);
 }
 
 /// surface: the swim body's own; tread: upright and still, swimming level if it does move; swim: level; down: head
-/// first; up: kicking up; dash; none: everything put back. Cheap to call often: only a change does anything.
+/// first; up: kicking up; dash: level, at a run; none: everything put back. Cheap to call often: only a change
+/// does anything.
 void UwPose_Set(object o, string sPose)
 {
     if (sPose == "none" || sPose == "surface")
@@ -25,16 +26,18 @@ void UwPose_Set(object o, string sPose)
     if (sPose == "")
     {
         // A name for itself puts it back on every client; an empty one was seen not to.
-        UwPose_Swap(o, "pause1", "walk");
-        ReplaceObjectAnimation(o, "run", "run");
+        UwPose_Swap(o, "pause1", "walk", "run");
         DeleteLocalString(o, UW_POSE);
         return;
     }
     SetLocalString(o, UW_POSE, sPose);
+    // The gait picks the stroke: breast stroke at a walk, dolphin kick at a run.
     if (sPose == "tread")
-        UwPose_Swap(o, "dv_idle", "dv_swim");
+        UwPose_Swap(o, "dv_idle", "dv_swim", "dv_dash");
+    else if (sPose == "swim" || sPose == "dash")
+        UwPose_Swap(o, "dv_" + sPose, "dv_swim", "dv_dash");
     else
-        UwPose_Swap(o, "dv_" + sPose, "dv_" + sPose);
+        UwPose_Swap(o, "dv_" + sPose, "dv_" + sPose, "dv_" + sPose);
 }
 
 /// How far the code tilts the body in the poses "down" and "up", nose down plus: both animations lie level.

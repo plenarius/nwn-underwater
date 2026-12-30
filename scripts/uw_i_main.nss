@@ -11,6 +11,8 @@
 
 #include "nwnx_creature"
 #include "nwnx_events"
+#include "nwnx_object"
+#include "nwnx_visibility"
 #include "uw_i_fx"
 #include "uw_i_pose"
 const float UW_TICK = 0.1;
@@ -190,9 +192,95 @@ void Uw_Settle(object o, float fLift, float fLean, float fRoll)
     Uw_S(o, "gn", 0.0);
 }
 
+/// How far back from v the camera can go, at most fMost, before it is in rock, looking along fFace at height z. The server
+/// isn't told which way it looks: with the keys it is behind the swimmer, and in a turn (nTurn: 1 left, -1 right) still
+/// where it was behind them. The client's own check starts at the feet, under the drawn bed, and is off in the water.
+float Uw_RoomAt(object oArea, vector v, float fFace, float z, int nTurn, float fMost)
+{
+    vector u, w;
+    float r;
+    int i, nFrom = nTurn > 0 ? -3 : -1, nTo = nTurn < 0 ? 3 : 1;
+    for (i = nFrom; i <= nTo; i++)
+    {
+        u = AngleToVector(fFace + 180.0 + 20.0 * i);
+        for (r = 1.0; r < fMost + 0.6; r += 0.7)
+        {
+            w = v + u * r;
+            location l = Location(oArea, w, 0.0);
+            if ((GetSurfaceMaterial(l) == UW_WATER ? Uw_Bed(oArea, w.x, w.y) : GetGroundHeight(l)) > z)
+            {
+                // The step, and as much again: a slope comes further out below, and the picture is wider than its middle.
+                fMost = r > 1.8 ? r - 1.3 : 0.4;
+                break;
+            }
+        }
+    }
+    return fMost;
+}
+float Uw_Room(object p, float fMost)
+{
+    return Uw_RoomAt(GetArea(p), GetPosition(p), GetFacing(p), Uw_Z(p) + Uw_F(p, "d") + 1.5, GetLocalInt(p, "uw_turn"), fMost);
+}
+
+/// The camera is fFar away and looks down at fPitch: what Uw_Pan starts from. The server can't ask the client.
+void Uw_Seen(object p, float fFar, float fPitch)
+{
+    SetLocalInt(p, "uw_pan", GetLocalInt(p, "uw_pan") + 1); // ends the pan under way
+    Uw_S(p, "camf", fFar);
+    Uw_S(p, "camp", fPitch);
+}
+
+/// One step of a pan, u of the way. In steps, as the client's own transitions can't keep the direction: for -1.0 they take
+/// the camera's degrees for radians, and turn it to anywhere.
+void Uw_PanStep(object p, int nPan, float f, float fFar, float a, float fPitch, float u, float du)
+{
+    if (!GetIsObjectValid(p) || GetLocalInt(p, "uw_pan") != nPan)
+        return;
+    u = Uw_Mid(u + du, 0.0, 1.0);
+    float e = u * u * (3.0 - 2.0 * u), f2 = f + (fFar - f) * e, a2 = a + (fPitch - a) * e;
+    Uw_S(p, "camf", f2);
+    Uw_S(p, "camp", a2);
+    SetCameraFacing(-1.0, f2, a2);
+    if (u < 1.0)
+        DelayCommand(UW_FRAME, Uw_PanStep(p, nPan, f, fFar, a, fPitch, u, du));
+}
+
+/// Moves p's (OBJECT_SELF's) camera, and leaves the way it looks to them. nSpeed: degrees a second.
+void Uw_Pan(object p, float fFar, float fPitch, int nSpeed)
+{
+    float f = Uw_F(p, "camf"), a = Uw_F(p, "camp");
+    if (f == 0.0) // not known yet
+    {
+        f = fFar;
+        a = fPitch;
+    }
+    float n = fabs(fPitch - a), m = fabs(fFar - f) * 10.0;
+    n = Uw_Mid((n > m ? n : m) / nSpeed, UW_FRAME, 1.5);
+    Uw_Seen(p, f, a);
+    Uw_PanStep(p, GetLocalInt(p, "uw_pan"), f, fFar, a, fPitch, 0.0, UW_FRAME / n);
+}
+
+/// The camera where there is this much room: beside a rock it goes up and looks down, for closer in they would leave the
+/// picture. Under the water it can't go far up.
+void Uw_View(object p, float fRoom, int nSpeed)
+{
+    int bUnder = GetLocalInt(p, "uw_look");
+    float fPitch = bUnder ? 82.0 : 68.0, fFar = Uw_Mid(fRoom / sin(fPitch), bUnder ? 3.5 : 6.0, bUnder ? 8.0 : 9.0);
+    if (fRoom < fFar * sin(fPitch))
+        fPitch = Uw_Mid(asin(Uw_Mid(fRoom / fFar, 0.0, 1.0)), 12.0, fPitch);
+    Uw_S(p, "room", fRoom);
+    Uw_Pan(p, fFar, fPitch, nSpeed);
+}
+
+void High_Off(object p);
+void High_Unlay(object p);
+
 /// bSoft: the camera and the lift are left to Uw_Ashore.
 void Uw_Clear(object p, int bSoft = FALSE)
 {
+    // Looking down beside a rock is for the water.
+    if (GetLocalInt(p, "uw_look") || (Uw_F(p, "room") > 0.0 && Uw_F(p, "room") < 9.0))
+        Uw_Pan(p, 8.0, 62.0, CAMERA_TRANSITION_TYPE_MEDIUM);
     Uw_Settle(p, 0.0, 0.0, 0.0);
     SetObjectVisualTransform(p, OBJECT_VISUAL_TRANSFORM_ANIMATION_SPEED, 1.0);
     SetCameraFlags(p);
@@ -203,7 +291,7 @@ void Uw_Clear(object p, int bSoft = FALSE)
     }
     UwPose_Set(p, "none");
     Uw_Rate(p, 1.0);
-    string s = "a,b,f,t,n,u,za,zb,la,lb,ra,rb,gt,gn,l,lt,r,rt,c,cz,cat,d,vz,vx,vy,x,y,h,m,top,low,want,at,face,poset,sidet,sink,tall,lag,hold,h0,";
+    string s = "a,b,f,t,n,u,za,zb,la,lb,ra,rb,gt,gn,l,lt,r,rt,c,cz,cat,d,vz,vx,vy,x,y,h,m,top,low,want,at,face,poset,sidet,sink,tall,lag,hold,h0,room,roomt,turnt,";
     while (s != "")
     {
         int k = FindSubString(s, ",");
@@ -218,7 +306,13 @@ void Uw_Clear(object p, int bSoft = FALSE)
     DeleteLocalInt(p, "uw_past");
     DeleteLocalInt(p, "uw_look");
     DeleteLocalInt(p, "uw_new");
+    DeleteLocalInt(p, "uw_turn");
     DeleteLocalInt(p, "uw_dead");
+    DeleteLocalInt(p, "uw_strip");
+    if (GetLocalInt(p, "uw_fly"))
+        High_Off(p);
+    else if (GetLocalInt(p, "uw_rails"))
+        High_Unlay(p);
 }
 
 /// The swim body, or p's own: which one that was is kept on p, in case the server stops while they swim.
@@ -234,11 +328,58 @@ void Uw_Body(object p, int bSwim)
         SetPhenoType(GetLocalInt(p, "uw_legs"), p);
 }
 
-/// Gives the legs back to anyone out of the water: also after a teleport or a crash.
+/// Shows the cloak o again.
+void Uw_CloakBack(object o)
+{
+    DeleteLocalInt(o, "uw_flip");
+    if (!GetLocalInt(o, "uw_bare"))
+        SetHiddenWhenEquipped(o, FALSE);
+}
+
+/// A client that changes the body at the same time misses the cloak's return: once more when that is over.
+void Uw_CloakAgain(object p, object o)
+{
+    if (GetItemInSlot(INVENTORY_SLOT_CLOAK, p) != o || GetHiddenWhenEquipped(o) || GetLocalInt(p, "uw_fly"))
+        return;
+    SetLocalInt(o, "uw_flip", TRUE);
+    SetHiddenWhenEquipped(o, TRUE);
+    DelayCommand(0.5, Uw_CloakBack(o));
+}
+
+/// Takes p's cloak off their back for a leap (its own bones know none of these animations), or gives it back. Marked on
+/// the cloak, which is saved with the character: after a crash it comes back at their next login.
+void Uw_Cloak(object p, int bOff)
+{
+    object o = GetItemInSlot(INVENTORY_SLOT_CLOAK, p);
+    if (bOff)
+    {
+        if (!GetIsObjectValid(o) || (GetHiddenWhenEquipped(o) && !GetLocalInt(o, "uw_flip")))
+            return;
+        SetHiddenWhenEquipped(o, TRUE);
+        SetLocalInt(o, "uw_bare", TRUE);
+        SetLocalObject(p, "uw_cloak", o);
+        return;
+    }
+    object oOff = GetLocalObject(p, "uw_cloak");
+    o = GetIsObjectValid(oOff) ? oOff : o;
+    DeleteLocalObject(p, "uw_cloak");
+    DeleteLocalInt(p, "uw_strip");
+    if (!GetLocalInt(o, "uw_bare"))
+        return;
+    DeleteLocalInt(o, "uw_bare");
+    Uw_CloakBack(o);
+    DelayCommand(1.5, Uw_CloakAgain(p, o));
+}
+
+/// Gives the legs and the cloak back to anyone out of the water: also after a teleport or a crash.
 void Uw_Legs(object p)
 {
-    if (GetIsObjectValid(GetArea(p)) && !(Uw_IsArea(GetArea(p)) && Uw_OnWater(p)))
+    if (!GetLocalInt(p, "uw_fly") && GetIsObjectValid(GetArea(p)) && !(Uw_IsArea(GetArea(p)) && Uw_OnWater(p)))
+    {
         Uw_Body(p, FALSE);
+        if (!GetLocalInt(p, "uw_strip")) // a runner's, just before the leap
+            Uw_Cloak(p, FALSE);
+    }
 }
 
 /// The up and down keys p holds, as drive flags. The client's own word if this NWNX gives it (uw_event), else read from
@@ -275,6 +416,8 @@ int Uw_Keys(object p, float x, float y, float h, float t)
     return n;
 }
 
+void High_Height(object p, float f);
+
 /// The camera stands on the floor under the player, exactly as high as it is told: brought after the body softly. Any
 /// new look of the body (armour, a phenotype) resets it, so it is told twice a second even when still.
 void Uw_Camera(object p, float d, vector vLead, float dt, float t)
@@ -294,7 +437,7 @@ void Uw_Camera(object p, float d, vector vLead, float dt, float t)
     {
         Uw_S(p, "c", b);
         Uw_S(p, "cat", t + 0.5);
-        SetCameraHeight(p, b == 0.0 ? 0.001 : b); // 0.0 means the client's own
+        High_Height(p, b);
     }
 }
 
@@ -574,9 +717,17 @@ void Uw_Think(object p, float dt, float t)
     float fSlope = fabs(vz) < 0.15 ? 0.0 : atan(vz / (h < 0.3 ? 0.3 : h)), fFace = GetFacing(p), fRoll = fFace - Uw_F(p, "face");
     Uw_S(p, "face", fFace);
     fRoll = fRoll > 180.0 ? fRoll - 360.0 : fRoll < -180.0 ? fRoll + 360.0 : fRoll;
+    // Which way they turn, kept until the camera has caught up.
+    if (fabs(fRoll) > 2.0)
+    {
+        SetLocalInt(p, "uw_turn", fRoll > 0.0 ? 1 : -1);
+        Uw_S(p, "turnt", t + 0.8);
+    }
+    else if (t > Uw_F(p, "turnt"))
+        DeleteLocalInt(p, "uw_turn");
     fRoll = h > 0.5 ? Uw_Mid(fRoll / dt * -0.15, -18.0, 18.0) : 0.0;
     string s = d > -0.35 && fabs(vz) < 0.4 ? "surface" : fabs(fSlope) > 60.0 ? (vz < 0.0 ? "down" : "up") : h > 0.3 ? "swim" : "tread";
-    if (bFight && s == "swim" && GetDistanceBetween(p, o) > 6.0)
+    if (s == "swim" && NWNX_Creature_GetMovementType(p) == NWNX_CREATURE_MOVEMENT_TYPE_RUN)
         s = "dash";
     // Blows, spells and a stroke backwards are upright.
     if ((bFight && GetDistanceBetween(p, o) < 3.5) || GetCurrentAction(p) == ACTION_CASTSPELL || nKeys == 2)
@@ -590,19 +741,33 @@ void Uw_Think(object p, float dt, float t)
     if (d < -0.1 && fWant < 0.0 && !GetLocalInt(p, "uw_look"))
     {
         SetLocalInt(p, "uw_look", TRUE);
-        SetCameraFacing(-1.0, 8.0, 82.0, CAMERA_TRANSITION_TYPE_MEDIUM);
+        Uw_View(p, Uw_Room(p, 9.0), CAMERA_TRANSITION_TYPE_MEDIUM);
     }
-    else if (d > -0.8 && vz > 0.2 && GetLocalInt(p, "uw_look"))
+    else if (((d > -0.8 && vz > 0.2) || (d > -0.05 && fWant >= 0.0)) && GetLocalInt(p, "uw_look"))
     {
         DeleteLocalInt(p, "uw_look");
-        SetCameraFacing(-1.0, 9.0, 68.0, CAMERA_TRANSITION_TYPE_SLOW);
+        Uw_View(p, Uw_Room(p, 9.0), CAMERA_TRANSITION_TYPE_SLOW);
+    }
+    // Between cliffs, four times a second. In open water it is theirs.
+    else if (t > Uw_F(p, "roomt") && !GetLocalInt(p, "uw_fly"))
+    {
+        Uw_S(p, "roomt", t + 0.25);
+        float fWas = Uw_F(p, "room"), fNow = Uw_Room(p, 9.0);
+        if (fNow < fWas - 0.3 || (fWas < 9.0 && fNow > fWas + 0.6) || (fWas == 0.0 && fNow < 9.0))
+            Uw_View(p, fNow, fNow < fWas ? CAMERA_TRANSITION_TYPE_FAST : CAMERA_TRANSITION_TYPE_MEDIUM);
+        else if (fWas == 0.0)
+            Uw_S(p, "room", fNow);
     }
 }
+
+#include "uw_i_high"
 
 /// One player, every UW_FRAME (OBJECT_SELF is the player). t is in real seconds: a busy server's ticks come late.
 void Uw_Tick(int i, float t, int nClock)
 {
     object p = OBJECT_SELF, oArea = GetArea(p);
+    if (GetLocalInt(p, "uw_run") != GetLocalInt(GetModule(), "uw_boot"))
+        return; // newer scripts were loaded, and have their own
     int nNow = GetMicrosecondCounter();
     float dt = Uw_Mid((nNow - nClock) / 1000000.0, 0.005, 0.4);
     t += dt;
@@ -612,6 +777,8 @@ void Uw_Tick(int i, float t, int nClock)
         {
             Uw_Clear(p);
             UwFx_Clear(p);
+            Mark_Clear(p);
+            High_Unlay(p);
             if (!Uw_IsArea(oArea))
             {
                 DelayCommand(1.0, Uw_Legs(p));
@@ -621,6 +788,16 @@ void Uw_Tick(int i, float t, int nClock)
             }
         }
         DelayCommand(0.5, Uw_Tick(0, t, nNow));
+        return;
+    }
+    int nFly = GetLocalInt(p, "uw_fly");
+    if (nFly && (nFly < 4 || !Uw_OnWater(p)))
+    {
+        if (nFly < 4)
+            High_Frame(p, dt, t);
+        else
+            High_Wait(p, dt);
+        DelayCommand(UW_FRAME, Uw_Tick(i, t, nNow));
         return;
     }
     if (!Uw_OnWater(p))
@@ -639,12 +816,25 @@ void Uw_Tick(int i, float t, int nClock)
             // The legs at once: a swimmer lying over dry sand is in the air.
             DelayCommand(0.1, Uw_Legs(p));
         }
+        High_Watch(p, dt);
         DelayCommand(UW_TICK, Uw_Tick(i, t, nNow));
+        return;
+    }
+    if (nFly == 4 && !High_Under(p, dt))
+    {
+        // Quicker than any frame: the client's own camera height must not be seen.
+        DelayCommand(UW_FRAME / 6.0, Uw_Tick(i, t, nNow));
         return;
     }
     if (!GetLocalInt(p, "uw_in"))
     {
         SetLocalInt(p, "uw_in", TRUE);
+        Mark_Clear(p);
+        if (!nFly)
+        {
+            High_Unlay(p);
+            Uw_Seen(p, 0.0, 0.0); // they may have moved it since
+        }
         vector v = GetPosition(p);
         Uw_S(p, "x", v.x);
         Uw_S(p, "y", v.y);
@@ -654,6 +844,7 @@ void Uw_Tick(int i, float t, int nClock)
         Uw_S(p, "at", t - UW_TICK);
         // The swim animations hold every race's neck about this far over UW_NECK, but not the dwarves'.
         Uw_S(p, "tall", Get2DAString("appearance", "RACE", GetAppearanceType(p)) == "D" ? 0.0 : 0.12);
+        Uw_Cloak(p, TRUE); // it knows nothing of swimming, and a client that changes the body under it loses it
         Uw_Body(p, TRUE);
         // The new body puts the client's camera back to a walker's height: left there until that is over.
         Uw_S(p, "hold", t + 0.2);
@@ -681,6 +872,8 @@ void Uw_Tick(int i, float t, int nClock)
         DeleteLocalInt(p, "uw_dead");
         Uw_Settle(p, Uw_Lift(p, Uw_F(p, "d"), Vector()), Uw_F(p, "l"), Uw_F(p, "r"));
     }
+    if (nFly == 4)
+        High_In(p, t);
     float f = t - Uw_F(p, "at");
     if (f >= UW_TICK)
     {
@@ -712,6 +905,7 @@ void Uw_Start(object p)
         return;
     SetLocalInt(p, "uw_run", Uw_Run());
     DeleteLocalInt(p, "uw_keys");
+    DeleteLocalInt(p, "uw_in"); // newer scripts loaded under a swimmer: in afresh, as their clock starts over
     SetShaderUniformVec(p, Uw_Slot(), Uw_Z(p), 1.0, 0.0, 0.0);
     AssignCommand(p, DelayCommand(0.5, Uw_Tick(0, 1.0, GetMicrosecondCounter())));
 }

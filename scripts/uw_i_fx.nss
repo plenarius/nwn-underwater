@@ -6,6 +6,7 @@
 /// place get that place's height. Rows and models: fx/mkfx.py.
 
 #include "uw_c_config"
+#include "nwnx_player"
 const int UW_FX_SPLASH_SMALL = 0;
 const int UW_FX_SPLASH_LARGE = 1;
 const int UW_FX_SURFACE = 2;
@@ -43,7 +44,18 @@ void UwFx_Diver(object p, float fDepth, float fUp, int nRow)
     UwFx_At(GetArea(p), v.x + f * cos(a), v.y + f * sin(a), Uw_Z(p) + fDepth - 0.45 + fUp, nRow);
 }
 
-void UwFx_Sound(object o, string s) { AssignCommand(o, PlaySound(s)); }
+/// s from o, to everyone near enough to hear it. Not PlaySound: that waits in o's queue, so a swimmer's sounds came only
+/// when they stopped.
+void UwFx_Sound(object o, string s)
+{
+    object oArea = GetArea(o), p = GetFirstPC();
+    while (GetIsObjectValid(p))
+    {
+        if (GetArea(p) == oArea && GetDistanceBetween(p, o) < 40.0)
+            NWNX_Player_PlaySound(p, s, o);
+        p = GetNextPC();
+    }
+}
 
 /// Where o's feet are drawn.
 float UwFx_Feet(object o) { return GetPosition(o).z + GetObjectVisualTransform(o, OBJECT_VISUAL_TRANSFORM_TRANSLATE_Z, TRUE); }
@@ -152,7 +164,7 @@ void UwFx_Tick(object p, float fDepth, float fRise, int nTick)
     {
         int bFast = fRise < -1.6;
         UwFx_At(oArea, v.x, v.y, Uw_Z(p), bFast ? UW_FX_SPLASH_LARGE : UW_FX_SPLASH_SMALL);
-        UwFx_Sound(p, bFast ? "uwf_splash_l" : "uwf_splash_s");
+        UwFx_Sound(p, bFast ? "uwf_dive" : "uwf_duck");
         SetLocalInt(p, "uwf_plunge", bFast ? nTick + 3 : 0);
         SetLocalInt(p, "uwf_next", nTick + 25);
         DeleteLocalInt(p, "uwf_top");
@@ -209,6 +221,12 @@ void UwFx_Tick(object p, float fDepth, float fRise, int nTick)
     if (GetIsObjectValid(o))
         UwFx_Hurt(o);
 
+    // A stroke's sound, for as long as they swim: a beat, not the animation's own strokes, which the server isn't told of.
+    if (fSpeed > 1.0 && nTick >= UwFx_I(p, "stroke"))
+    {
+        SetLocalInt(p, "uwf_stroke", nTick + (bUnder ? 13 : 14));
+        UwFx_Sound(p, bUnder ? "uwf_stroke" : "uwf_top");
+    }
     if (!bUnder && nTick % (fSpeed > 1.0 ? 4 : 14) == 0)
         UwFx_At(oArea, v.x, v.y, Uw_Z(p), UW_FX_WAKE);
     if (bUnder)
@@ -259,7 +277,7 @@ void UwFx_Clear(object p)
         DeleteLocalFloat(p, "uwf_" + GetStringLeft(s, k));
         s = GetSubString(s, k + 1, 99);
     }
-    s = "in,hp,hush,hush_t,plunge,next,top,wet,bed,silt,";
+    s = "in,hp,hush,hush_t,plunge,next,stroke,top,wet,bed,silt,";
     while (s != "")
     {
         int k = FindSubString(s, ",");
