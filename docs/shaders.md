@@ -33,9 +33,8 @@ The menus are right, but the whole world is one flat pink. Then a shader didn't 
 shader pack of their own, in a user patch or in `override`. The game builds each shader from many small files. Those in your hak win
 over the player's, but the player's fill in all the others, and ours don't fit just any version of them.
 
-- For the player: take the other shader pack out.
-- For you, for everyone at once: put the rest of the game's own `.shd` files into your hak too, unchanged. Then nothing of the
-  player's gets in between. Get each one with `nwn_resman_cat` as above.
+The player has to take the other shader pack out. Don't try to settle it for everyone by putting the rest of the game's own `.shd`
+files into your hak: phones need their own versions of those, and with the PC's an iPhone showed its whole interface pink.
 
 ## After a game update
 
